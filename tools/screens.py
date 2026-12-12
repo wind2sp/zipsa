@@ -23,7 +23,7 @@ def sample(d: Path) -> tuple[Path, Path]:
     (src / "발표자료.pptx").write_bytes(os.urandom(400_000))
     arc = d / "견적서_최종.zip"
     orig = zipfile.ZipInfo._encodeFilenameFlags
-    zipfile.ZipInfo._encodeFilenameFlags = lambda self: (self.filename.encode("cp437"), self.flag_bits)
+    zipfile.ZipInfo._encodeFilenameFlags = lambda self: (self.filename.encode("cp437"), self.flag_bits & ~0x800)
     try:
         with zipfile.ZipFile(arc, "w", zipfile.ZIP_DEFLATED) as z:
             for n, data in (("견적서/견적서_2026.pdf", os.urandom(80_000)), ("견적서/안내문.txt", "견적 안내\n".encode() * 50),

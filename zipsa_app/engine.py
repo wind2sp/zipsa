@@ -297,7 +297,7 @@ class ZipReader(Reader):
         self._f, self.archive_size = _source(path)
         try:
             self.zf = zipfile.ZipFile(self._f)
-        except zipfile.BadZipFile as e:
+        except (zipfile.BadZipFile, UnicodeDecodeError) as e:   # UTF-8 표시가 붙었는데 이름이 UTF-8이 아닌 망가진 zip
             self._f.close()
             raise ArchiveError(f"broken zip: {e}") from e
         self.aes = any(i.compress_type == 99 for i in self.zf.infolist())

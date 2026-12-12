@@ -75,7 +75,7 @@ def test_cp949_and_nfd_names():
         d = Path(d)
         p = d / "old.zip"
         orig = zipfile.ZipInfo._encodeFilenameFlags
-        zipfile.ZipInfo._encodeFilenameFlags = lambda self: (self.filename.encode("cp437"), self.flag_bits)
+        zipfile.ZipInfo._encodeFilenameFlags = lambda self: (self.filename.encode("cp437"), self.flag_bits & ~0x800)   # 옛 압축 프로그램처럼 UTF-8 표시 없이
         try:
             with zipfile.ZipFile(p, "w") as z:
                 z.writestr("견적서/한글 파일.txt".encode("cp949").decode("cp437"), b"x")
