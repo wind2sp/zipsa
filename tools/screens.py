@@ -53,7 +53,23 @@ def main():
     w = app.main_window()
     w.resize(1040, 760)
 
+    import re as _re
+    from PySide6.QtWidgets import QLabel, QLineEdit
+    personal = _re.compile(r"[A-Za-z]:\\Users\\[^\\]+(\\AppData\\Local\\Temp\\[^\\]+)?", _re.I)
+
+    def scrub(widget):
+        """캡처에 개인 사용자 폴더(C:\\Users\\<이름>\\…)가 찍히지 않게 경로를 예시 경로로 바꾼다."""
+        for wd in [widget, *widget.findChildren(QLabel), *widget.findChildren(QLineEdit)]:
+            if isinstance(wd, (QLabel, QLineEdit)):
+                t = getattr(wd, "_full", None) or wd.text()
+                if t and personal.search(t):
+                    wd.setText(personal.sub(lambda m: r"D:\받은 파일", t))
+            if wd.toolTip() and personal.search(wd.toolTip()):
+                wd.setToolTip("")
+
     def shot(widget, name):
+        qapp.processEvents()
+        scrub(widget)
         qapp.processEvents()
         widget.grab().save(str(out / f"{name}-{lang}.png"))
 

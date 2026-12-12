@@ -48,7 +48,7 @@ def og_image(archive_ko: Path | None):
     d.text((80, 260), "집사 Zipsa", font=font(64, True), fill=INK)
     d.text((80, 350), "광고 없는 무료 압축 프로그램", font=font(34), fill=INK)
     d.text((80, 410), "ZIP · 7Z · RAR 한 프로그램으로", font=font(24), fill=MUTED)
-    d.text((80, 446), "풀기 전 안심 검사 · 보내기 맞춤 압축", font=font(24), fill=MUTED)
+    d.text((80, 446), "풀기 전 안심 검사 · 보낼 곳에 맞춰 나누기", font=font(24), fill=MUTED)
     d.line((80, 520, 520, 520), fill=LINE, width=2)
     d.text((80, 540), "Windows 10 · 11 · 오픈소스(GPL-3.0)", font=font(22), fill=MUTED)
     if archive_ko and archive_ko.is_file():
