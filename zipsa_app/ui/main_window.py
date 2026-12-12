@@ -6,16 +6,16 @@ import tempfile
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSplitter, QStackedWidget,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
+                               QSplitter, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import __version__, engine, i18n, safety, shell
 from ..common import HOMEPAGE, REPO, human_size
 from ..i18n import tr
-from . import theme
+from . import icons, theme
 from .widgets import DropZone, SafetyDialog, app_icon, button, finding_text, hline, label
 
 ARCHIVE_FILTER = "*" + " *".join(engine.READ_SUFFIXES)
@@ -64,22 +64,54 @@ class MainWindow(QMainWindow):
         bar = QFrame()
         bar.setObjectName("topbar")
         h = QHBoxLayout(bar)
-        h.setContentsMargins(16, 8, 10, 8)
-        home = button(tr("app.name"), "flat", self.show_home)
-        home.setStyleSheet(f"font-size:17px; font-weight:700; color:{theme.ACCENT}; padding:4px 6px;")
-        h.addWidget(home)
-        h.addSpacing(12)
-        h.addWidget(button(tr("top.compress"), "flat", self.pick_compress))
-        h.addWidget(button(tr("top.open"), "flat", self.pick_open))
+        h.setContentsMargins(12, 6, 10, 6)
+        h.setSpacing(2)
+        h.addWidget(self._brand())
+        sep = QFrame()
+        sep.setObjectName("vline")
+        sep.setFixedHeight(18)
+        h.addSpacing(8)
+        h.addWidget(sep)
+        h.addSpacing(8)
+        bc = button(tr("top.compress"), "flat", self.pick_compress)
+        bc.setIcon(icons.icon("compress", 18))
+        bo = button(tr("top.open"), "flat", self.pick_open)
+        bo.setIcon(icons.icon("extract", 18))
+        for b in (bc, bo):
+            b.setIconSize(QSize(18, 18))
+            h.addWidget(b)
         h.addStretch(1)
         self.update_btn = button("", "flat", lambda: self.app.updates.ask())
         self.update_btn.setStyleSheet(f"color:{theme.ACCENT}; font-weight:600;")
         self.update_btn.setVisible(False)
         h.addWidget(self.update_btn)
-        more = button(tr("top.more") + "  ▾", "flat")
+        more = button(tr("top.more"), "flat")
+        more.setIcon(icons.icon("chev", 16))
+        more.setIconSize(QSize(16, 16))
+        more.setLayoutDirection(Qt.RightToLeft)          # 꺾쇠를 글자 오른쪽에
         more.clicked.connect(lambda: self._menu().exec(more.mapToGlobal(more.rect().bottomLeft())))
         h.addWidget(more)
         return bar
+
+    def _brand(self) -> QWidget:
+        """창 왼쪽 위 이름: 앱 아이콘 + '집사'(굵게) + 'Zipsa'(작게). 누르면 처음 화면."""
+        f = QFrame()
+        f.setObjectName("brand")
+        f.setCursor(Qt.PointingHandCursor)
+        f.setToolTip(tr("top.home"))
+        h = QHBoxLayout(f)
+        h.setContentsMargins(6, 4, 8, 4)
+        h.setSpacing(8)
+        ic = QLabel()
+        ic.setPixmap(icons.wordmark_pixmap(22))
+        h.addWidget(ic)
+        name = label(tr("app.name"), "wordmark")
+        h.addWidget(name)
+        if tr("app.name") != "Zipsa":
+            en = label("Zipsa", "wordmark_en")
+            h.addWidget(en, 0, Qt.AlignBaseline)
+        f.mouseReleaseEvent = lambda e: self.show_home() if e.button() == Qt.LeftButton else None
+        return f
 
     def _menu(self) -> QMenu:
         m = QMenu(self)
@@ -145,33 +177,112 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ 처음 화면
     def _home(self) -> QWidget:
+        outer = QWidget()
+        ov = QHBoxLayout(outer)
+        ov.setContentsMargins(0, 0, 0, 0)
         w = QWidget()
+        w.setMaximumWidth(860)
+        ov.addStretch(1)
+        ov.addWidget(w, 100)
+        ov.addStretch(1)
         v = QVBoxLayout(w)
-        v.setContentsMargins(40, 34, 40, 30)
-        v.setSpacing(16)
-        v.addWidget(label(tr("home.head"), "title"))
+        v.setContentsMargins(36, 30, 36, 24)
+        v.setSpacing(0)
+        v.addWidget(label(tr("home.head"), "hero"))
+        v.addSpacing(6)
         v.addWidget(label(tr("home.sub"), "muted", True))
+        v.addSpacing(18)
         row = QHBoxLayout()
-        row.setSpacing(16)
-        self.zone_c = DropZone(tr("home.compress"), tr("home.compress_sub"))
-        self.zone_x = DropZone(tr("home.extract"), tr("home.extract_sub"))
+        row.setSpacing(12)
+        self.zone_c = DropZone("compress", tr("home.compress"), tr("home.compress_sub"))
+        self.zone_x = DropZone("extract", tr("home.extract"), tr("home.extract_sub"))
         self.zone_c.dropped.connect(lambda p: self.app.compress_dialog(p, self))
         self.zone_c.clicked.connect(self.pick_compress)
         self.zone_x.dropped.connect(self._dropped_archives)
         self.zone_x.clicked.connect(self.pick_open)
         row.addWidget(self.zone_c, 1)
         row.addWidget(self.zone_x, 1)
-        v.addLayout(row, 1)
-        feats = QHBoxLayout()
-        feats.setSpacing(24)
-        for k in ("feat.noads", "feat.hangul", "feat.safe", "feat.send"):
-            col = QVBoxLayout()
-            col.addWidget(label(tr(k), "h2"))
-            col.addWidget(label(tr(k + ".desc"), "muted", True))
-            feats.addLayout(col, 1)
+        v.addLayout(row)
+        # 최근에 연 압축 파일 (없으면 숨김)
+        self.recent_head = label(tr("home.recent"), "section")
+        self.recent = QListWidget()
+        self.recent.setObjectName("recent")
+        self.recent.setCursor(Qt.PointingHandCursor)
+        self.recent.setIconSize(QSize(16, 16))
+        self.recent.itemActivated.connect(lambda it: self.open_archive(it.data(Qt.UserRole)))
+        self.recent.itemClicked.connect(lambda it: self.open_archive(it.data(Qt.UserRole)))
+        v.addSpacing(26)
+        v.addWidget(self.recent_head)
+        v.addSpacing(8)
+        v.addWidget(self.recent, 1)
+        self.recent_spacer = QWidget()
+        v.addWidget(self.recent_spacer, 1)
+        # 장점 네 가지: 가는 선 위에 작은 글씨로
+        v.addSpacing(16)
         v.addWidget(hline())
+        v.addSpacing(14)
+        feats = QHBoxLayout()
+        feats.setSpacing(28)
+        for k in ("feat.noads", "feat.formats", "feat.secure", "feat.send"):
+            col = QVBoxLayout()
+            col.setSpacing(4)
+            col.addWidget(label(tr(k), "feat_t"))
+            col.addWidget(label(tr(k + ".desc"), "feat_d", True))
+            col.addStretch(1)
+            feats.addLayout(col, 1)
         v.addLayout(feats)
-        return w
+        self._fill_recent()
+        return outer
+
+    def _fill_recent(self):
+        items = [p for p in self.cfg.get("recent", []) if Path(p).is_file()][:6]
+        self.recent.clear()
+        for p in items:
+            pp = Path(p)
+            when = ""
+            try:
+                when = time.strftime("%Y-%m-%d %H:%M", time.localtime(pp.stat().st_mtime))
+            except OSError:
+                pass
+            it = QListWidgetItem()
+            it.setToolTip(str(pp))
+            it.setData(Qt.UserRole, str(pp))
+            it.setSizeHint(QSize(0, 38))
+            row = QWidget()
+            h = QHBoxLayout(row)
+            h.setContentsMargins(6, 0, 6, 0)
+            h.setSpacing(10)
+            ic = QLabel()
+            ic.setPixmap(icons.file_icon(pp.name).pixmap(16, 16))
+            h.addWidget(ic)
+            nm = QLabel(pp.name)
+            nm.setTextFormat(Qt.PlainText)
+            h.addWidget(nm)
+            folder = QLabel()
+            folder.setObjectName("muted")
+            folder.setTextFormat(Qt.PlainText)
+            folder.setText(folder.fontMetrics().elidedText(str(pp.parent), Qt.ElideMiddle, 420))
+            h.addWidget(folder, 1)
+            tm = QLabel(when)
+            tm.setObjectName("muted")
+            h.addWidget(tm)
+            for lb in (ic, nm, folder, tm):
+                lb.setAttribute(Qt.WA_TransparentForMouseEvents)
+            self.recent.addItem(it)
+            self.recent.setItemWidget(it, row)
+        has = bool(items)
+        self.recent_head.setVisible(has)
+        self.recent.setVisible(has)
+        self.recent_spacer.setVisible(not has)
+        for z in (self.zone_c, self.zone_x):           # 최근 목록이 없으면 놓기 영역을 넉넉하게
+            z.setMinimumHeight(150 if has else 250)
+        if has:
+            self.recent.setFixedHeight(min(len(items), 6) * 38 + 2)
+
+    def _remember(self, path: Path):
+        rec = [str(path)] + [p for p in self.cfg.get("recent", []) if os.path.normcase(p) != os.path.normcase(str(path))]
+        self.cfg["recent"] = rec[:12]
+        self.cfg.save()
 
     def _dropped_archives(self, paths):
         arcs = [p for p in paths if is_archive(p)]
@@ -196,6 +307,7 @@ class MainWindow(QMainWindow):
 
     def show_home(self):
         self._close_reader()
+        self._fill_recent()
         self.stack.setCurrentWidget(self.home)
         self.setWindowTitle(tr("app.name"))
 
@@ -237,7 +349,10 @@ class MainWindow(QMainWindow):
         v.addWidget(self.safety_box)
 
         split = QSplitter()
+        split.setHandleWidth(1)
         self.tree = QTreeWidget()
+        self.tree.setObjectName("files")
+        self.tree.setIconSize(QSize(16, 16))
         self.tree.setHeaderLabels([tr("col.name"), tr("col.size"), tr("col.packed"), tr("col.modified")])
         self.tree.setSelectionMode(QTreeWidget.ExtendedSelection)
         self.tree.setUniformRowHeights(True)
@@ -299,6 +414,7 @@ class MainWindow(QMainWindow):
         self._close_reader()
         self.reader = r
         p = r.path
+        self._remember(p)
         self.stack.setCurrentWidget(self.view)
         self.setWindowTitle(f"{p.name} · {tr('app.name')}")
         self.a_title.setText(p.name)
@@ -347,6 +463,7 @@ class MainWindow(QMainWindow):
             parent, _, name = path.rpartition("/")
             it = QTreeWidgetItem([name, "", "", ""])
             it.setData(0, Qt.UserRole, None)
+            it.setIcon(0, icons.file_icon(name, True))
             pn = node(parent)
             (pn.addChild(it) if pn else self.tree.addTopLevelItem(it))
             nodes[path] = it
@@ -361,6 +478,7 @@ class MainWindow(QMainWindow):
             mt = time.strftime("%Y-%m-%d %H:%M", time.localtime(e.mtime)) if e.mtime else ""
             it = QTreeWidgetItem([name, human_size(e.size), human_size(e.csize) if e.csize else "-", mt])
             it.setData(0, Qt.UserRole, e)
+            it.setIcon(0, icons.file_icon(name))
             for c in (1, 2, 3):
                 it.setTextAlignment(c, Qt.AlignRight | Qt.AlignVCenter)
             if e.name in risky:

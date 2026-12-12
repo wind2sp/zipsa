@@ -5,7 +5,7 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
                                QLineEdit, QRadioButton, QSpinBox, QVBoxLayout, QWidget)
 
 from .. import engine
@@ -44,8 +44,13 @@ class CompressDialog(QDialog):
         self.bridge.estimated.connect(self._on_estimate)
         self._user_named = False
 
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(24, 20, 24, 18)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        body = QWidget()
+        outer.addWidget(body, 1)
+        lay = QVBoxLayout(body)
+        lay.setContentsMargins(24, 20, 24, 16)
         lay.setSpacing(12)
         n_files = len([f for f in self.files if not f.is_dir])
         total = sum(f.size for f in self.files)
@@ -143,13 +148,16 @@ class CompressDialog(QDialog):
         self.err.setStyleSheet("color:#B3261E;")
         lay.addWidget(self.err)
 
-        row = QHBoxLayout()
+        footer = QFrame()                          # 아래 버튼 띠(Windows 11 대화상자처럼)
+        footer.setObjectName("footer")
+        row = QHBoxLayout(footer)
+        row.setContentsMargins(24, 12, 24, 12)
         row.addStretch(1)
         row.addWidget(button(tr("common.cancel"), "", self.reject))
         self.go = button(tr("compress.go"), "primary", self._accept)
         self.go.setDefault(True)
         row.addWidget(self.go)
-        lay.addLayout(row)
+        outer.addWidget(footer)
 
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)

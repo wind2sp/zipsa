@@ -37,6 +37,7 @@ DEFAULTS = {
     "verify_after": True,       # 압축한 뒤 다시 열어 검사
     "preset": "standard",
     "level": "normal",
+    "recent": [],               # 최근에 연 압축 파일(처음 화면)
 }
 
 

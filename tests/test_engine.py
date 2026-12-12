@@ -365,6 +365,42 @@ def test_single_instance_lock():
         assert r.stdout.strip() == "False", r.stdout + r.stderr
 
 
+def test_windows_show_without_errors():
+    """창·대화상자를 실제로 띄워 이벤트 처리 중 예외(예: 제목 표시줄 색 필터)가 없는지."""
+    import subprocess
+    code = r"""
+import sys, os, tempfile, pathlib
+os.environ["APPDATA"] = tempfile.mkdtemp()
+errs = []
+sys.excepthook = lambda *a: errs.append(a[1])
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer
+app = QApplication([])
+from zipsa_app import common
+common.CONFIG_DIR = pathlib.Path(os.environ["APPDATA"]) / "Zipsa"
+from zipsa_app.ui import theme; theme.apply(app)
+from zipsa_app import app as za
+a = za.ZipsaApp(app)
+w = a.main_window(); w.show()
+a.cfg["recent"] = [sys.argv[1]]; w.show_home()
+w.open_archive(sys.argv[1])
+QTimer.singleShot(300, lambda: a.compress_dialog([sys.argv[1]], w))
+def done():
+    print("ERRS", len(errs), [repr(e) for e in errs][:3], flush=True)
+    os._exit(0)                       # 뒤처리 스레드와 상관없이 결과만 보고 끝냄
+QTimer.singleShot(1500, done)
+app.exec()
+"""
+    with tempfile.TemporaryDirectory() as d:
+        z = Path(d) / "t.zip"
+        import zipfile
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.writestr("가.txt", "x")
+        out = subprocess.run([sys.executable, "-c", code, str(z)], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", cwd=ROOT, timeout=60)
+    assert "ERRS 0 " in out.stdout, out.stdout + out.stderr
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):

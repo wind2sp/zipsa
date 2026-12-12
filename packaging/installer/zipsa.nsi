@@ -318,7 +318,7 @@ Var L_UpdWorking
     ${If} $LANGUAGE == 1033
       StrCpy $HpFace "Segoe UI"
       StrCpy $L_Caption "Zipsa Setup"
-      StrCpy $L_Tag "Free archiver — no ads, no broken names, safe to unzip"
+      StrCpy $L_Tag "Free archiver with no ads"
       StrCpy $L_Options "Install options"
       StrCpy $L_Lang "Language"
       StrCpy $L_Dir "Install location"
@@ -380,7 +380,7 @@ Var L_UpdWorking
     ${ElseIf} $LANGUAGE == 2052
       StrCpy $HpFace "Microsoft YaHei UI"
       StrCpy $L_Caption "Zipsa 安装"
-      StrCpy $L_Tag "免费压缩软件：无广告、文件名不乱码、解压更安心"
+      StrCpy $L_Tag "无广告的免费压缩软件"
       StrCpy $L_Options "安装选项"
       StrCpy $L_Lang "语言"
       StrCpy $L_Dir "安装位置"
@@ -442,7 +442,7 @@ Var L_UpdWorking
     ${ElseIf} $LANGUAGE == 1041
       StrCpy $HpFace "Yu Gothic UI"
       StrCpy $L_Caption "Zipsa セットアップ"
-      StrCpy $L_Tag "広告なし・文字化けなし・安心して展開できる無料の圧縮ソフト"
+      StrCpy $L_Tag "広告なしの無料圧縮ソフト"
       StrCpy $L_Options "インストールオプション"
       StrCpy $L_Lang "言語"
       StrCpy $L_Dir "インストール先"
@@ -504,7 +504,7 @@ Var L_UpdWorking
     ${Else}
       StrCpy $HpFace "Malgun Gothic"
       StrCpy $L_Caption "집사 설치"
-      StrCpy $L_Tag "광고 없는 무료 압축 프로그램 · 한글 안 깨지고 안심하고 풀기"
+      StrCpy $L_Tag "광고 없는 무료 압축 프로그램"
       StrCpy $L_Options "설치 옵션"
       StrCpy $L_Lang "언어"
       StrCpy $L_Dir "설치 위치"
