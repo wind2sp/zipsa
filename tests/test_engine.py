@@ -137,6 +137,16 @@ def test_zip_slip_and_safety():
         assert (d / "out" / "evil" / "_con.txt").exists()
 
 
+def _acp_has_hangul() -> bool:
+    import ctypes
+    cp = ctypes.windll.kernel32.GetACP() if os.name == "nt" else 65001
+    try:
+        "한글".encode(f"cp{cp}")
+        return True
+    except (LookupError, UnicodeEncodeError):
+        return False
+
+
 def test_estimate_and_libarchive():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -146,7 +156,7 @@ def test_estimate_and_libarchive():
         outs = engine.create([src], d / "e.zip", engine.CreateOptions("zip", "deflate", 6))
         real = outs[0].stat().st_size
         assert 0.6 * real < est.est_size < 1.6 * real, (est.est_size, real)
-        if engine.bsdtar():
+        if engine.bsdtar() and _acp_has_hangul():   # tar.exe는 이름을 시스템 코드 페이지로 바꿔 읽음(영문 Windows에선 한글 불가)
             r = engine.LibarchiveReader(outs[0])
             assert any(e.name == "자료/보고서.txt" for e in r.entries), [e.name for e in r.entries]
             _, pairs = engine.plan_extract(r, d / "la")
