@@ -1,0 +1,130 @@
+{
+  "meta": { "htmlLang": "en", "ogLocale": "en_US", "short": "EN", "label": "English" },
+  "common": {
+    "brand": "Zipsa",
+    "skip": "Skip to content",
+    "navAria": "Main menu",
+    "langAria": "Choose language",
+    "ogImageAlt": "Zipsa icon and the words 'A free archiver with no ads'",
+    "nav": { "features": "Features", "safety": "Safe extract", "formats": "Formats", "faq": "FAQ", "download": "Download" },
+    "footer": {
+      "tagline": "A free, open-source archiver with no ads. File names never break, and risky files are flagged before you unzip.",
+      "exploreH": "Explore",
+      "projectH": "Project",
+      "repoOff": "Source code (coming soon)", "repoOn": "Source code on GitHub",
+      "issuesOff": "Feedback (coming soon)", "issuesOn": "Feedback and bug reports",
+      "licenseOff": "License: GPL-3.0-or-later", "licenseOn": "License (GPL-3.0-or-later)",
+      "privacyLink": "Privacy",
+      "licenseH": "License", "license": "Zipsa is free software under the GNU GPL 3.0 or later. Free for personal and business use.",
+      "tmH": "Trademarks", "tm": "The Zipsa name and icon are trademarks of NINEROW partners Co., Ltd. Windows is a trademark of Microsoft, RAR of Alexander Roshal and 7-Zip of Igor Pavlov; Zipsa is not affiliated with them.",
+      "privacyH": "Privacy", "privacy": "Zipsa never sends your files or usage data anywhere. It only contacts GitHub to check for updates, and you can turn that off."
+    }
+  },
+  "index": {
+    "title": "Zipsa — a free archiver with no ads (ZIP · 7Z · RAR)",
+    "description": "A free, open-source archiver with no ads. Fixes broken file names and flags fake extensions, executables and zip bombs before you unzip. Splits for email, messengers or USB, with AES-256 passwords.",
+    "eyebrow": "Free · Open source · No ads",
+    "h1": "Compress quietly.<br>Extract safely.",
+    "lead": "Zipsa is a free archiver with no ads. It repairs garbled file names and tells you before extracting when an archive hides something risky.",
+    "ctaDownload": "Free download",
+    "ctaGithub": "View on GitHub",
+    "metaVersion": "Version",
+    "metaRest": "Windows 10 · 11 · Free for work too",
+    "shotSuffix": "-en",
+    "shotAlt": "Zipsa window: archive contents, a warning banner and a preview",
+    "pains": {
+      "h2": "Sound familiar?",
+      "q1": "\"First I have to close the ads\"",
+      "a1": "Zipsa has no ads, pop-ups or bundled installs at all. It is free on work PCs too.",
+      "q2": "\"The file names come out as gibberish\"",
+      "a2": "Zipsa detects legacy code pages (CP949, Shift_JIS, GBK) and decomposed macOS names, and fixes them automatically.",
+      "q3": "\"I thought it was invoice.pdf…\"",
+      "a3": "Before extracting, Zipsa finds double extensions, executables and password-hidden programs, and can leave them out."
+    },
+    "feat": {
+      "h2": "Everyday archiving, done better",
+      "p": "Works the way you expect from an archiver, plus things others never had.",
+      "safe": { "h": "Safe extract", "p": "Flags fake extensions, programs and scripts, paths that escape the folder, and zip bombs before extracting." },
+      "names": { "h": "Readable names", "p": "Detects the name encoding and rejoins decomposed macOS names. New archives store names that read correctly on every OS." },
+      "send": { "h": "Send-ready splitting", "p": "Pick email, messenger or USB and Zipsa splits to fit. Email parts each open on their own." },
+      "estimate": { "h": "Size before you compress", "p": "See how small it gets and how long it takes before you start. With many photos or videos, Zipsa suggests a faster option." },
+      "password": { "h": "AES-256 passwords", "p": "Protect ZIP and 7Z archives; 7Z can hide the file names too. Password-protected ZIP and 7Z open right away." },
+      "menu": { "h": "Right-click in File Explorer", "p": "\"Extract here\", \"Compress to ZIP now\" and \"Smallest 7Z\" in one right-click. Several selected files go into one archive." },
+      "smart": { "h": "Smart extract", "p": "One folder inside? Extracted as is. Many items? They go into a new folder, so your desktop stays tidy." },
+      "verify": { "h": "Tested when done", "p": "After compressing, Zipsa reopens and reads the new archive to the end and tells you if anything is wrong." },
+      "noads": { "h": "No ads, no tracking", "p": "No usage data is sent. The only connection is the update check (GitHub), and you can turn it off." }
+    },
+    "safety": {
+      "h2": "Look before you extract",
+      "p": "Malicious email often hides a program inside an archive. Zipsa shows the warning signs you can spot from the file list alone, before anything is extracted.",
+      "items": [
+        "<b>Double extensions</b> — programs disguised as documents, like \"invoice.pdf.exe\"",
+        "<b>Hidden characters and spaces</b> — invisible characters or long runs of spaces that hide the real extension",
+        "<b>Password-hidden programs</b> — executables encrypted to slip past antivirus scans",
+        "<b>Zip slip</b> — ../ paths that try to drop files outside the folder (Zipsa keeps them inside)",
+        "<b>Zip bombs</b> — archives that expand hundreds of times to fill your disk"
+      ],
+      "note": "This check looks only at the file list; it does not replace antivirus software.",
+      "alt": "Safety check window: one dangerous file, one to check, and an 'Extract without risky files' button"
+    },
+    "send": {
+      "h2": "Just say where it's going",
+      "p": "No need to know formats, levels or split sizes. Pick the purpose, Zipsa chooses the rest and shows the expected size before compressing.",
+      "alt": "Compress window with 'Send by email' selected and the estimated size",
+      "rows": "<tr><th>Standard ZIP</th><td>Opens on any computer</td></tr><tr><th>Send by email</th><td>18 MB parts that each open on their own — recipients do not need Zipsa</td></tr><tr><th>Send by messenger</th><td>300 MB parts that each open on their own</td></tr><tr><th>Copy to USB</th><td>Split to fit the 4 GB limit of FAT32 drives</td></tr><tr><th>Smallest</th><td>7Z with maximum compression — for keeping</td></tr><tr><th>Fastest</th><td>Light compression, short wait</td></tr>"
+    },
+    "formats": {
+      "h2": "Formats",
+      "makeH": "Create",
+      "readH": "Extract · open",
+      "note": "RAR, ISO, CAB and similar formats are read with the libarchive that ships with Windows 10 and 11, so there is nothing extra to install. Password-protected RAR is not supported yet."
+    },
+    "cli": {
+      "h2": "On the command line too",
+      "p": "The same engine works from the command line. The safety check also returns an exit code (2 danger, 1 caution, 0 clean), handy for mail servers and automation.",
+      "c1": "Safety check only (2 danger · 1 caution · 0 clean)",
+      "c2": "Extract without risky files",
+      "c3": "Split for email (each part opens on its own)"
+    },
+    "faq": {
+      "h2": "FAQ",
+      "items": [
+        { "q": "Is it really free? Can I use it at work?", "a": "Yes. Zipsa is open source under GPL-3.0-or-later, free for individuals, companies and public institutions. There are no ads and no paid edition." },
+        { "q": "Can I keep my current archiver?", "a": "Yes. Zipsa never changes your default apps behind your back. It adds its own \"Extract with Zipsa\" and \"Compress with Zipsa\" menus. To make it the default, use \"Make Zipsa the default archiver\" in its menu." },
+        { "q": "I can't see the right-click menu on Windows 11.", "a": "Windows 11 puts app menus under \"Show more options\" (Shift+F10). \"Extract with Zipsa\" and \"Compress with Zipsa\" are there." },
+        { "q": "\"Windows protected your PC\" appears on first launch.", "a": "Zipsa is not code-signed yet, so Windows shows this notice. Click \"More info → Run anyway\". You can verify the download with the SHA-256 value on the download page." },
+        { "q": "Can it open password-protected archives?", "a": "Yes for ZIP (ZipCrypto and AES) and 7Z. Password-protected RAR is not supported yet." },
+        { "q": "Where do Zstandard ZIPs open?", "a": "In Zipsa and recent versions of 7-Zip, among others. If you are not sure what the recipient uses, keep the default (Deflate), which also opens in File Explorer." },
+        { "q": "Does Zipsa send my files anywhere?", "a": "No. Compressing and checking happen entirely on your PC. The only connection is the update check (GitHub), which you can turn off." }
+      ]
+    },
+    "last": { "h2": "Switch to an archiver without ads", "p": "Installs in a minute, no administrator rights needed. If you like it, a star on GitHub helps a lot." }
+  },
+  "dl": {
+    "title": "Download Zipsa — a free archiver with no ads",
+    "description": "Get the Zipsa installer or portable zip for Windows. Installs without administrator rights and updates itself.",
+    "h1": "Download Zipsa",
+    "version": "Version",
+    "releasePending": "Coming soon",
+    "license": "Free · GPL-3.0-or-later",
+    "recommended": "Recommended",
+    "setupH": "Installer",
+    "setupD": "Installs for your account only (no administrator rights). Adds a Start menu entry and the File Explorer right-click menu, and tells you when a new version is out.",
+    "setupGet": "Get the installer",
+    "zipH": "Portable zip",
+    "zipD": "Unzip and run, no installation. Carry it on a USB drive. The right-click menu can be turned on in the settings.",
+    "zipGet": "Get the portable zip",
+    "hashPending": "Shown at release",
+    "copy": "Copy",
+    "copied": "Copied",
+    "soon": "Coming soon",
+    "notice": "We are finishing the first version. Once it is out, you can download it right here.",
+    "viewRelease": "See what's new on the GitHub release page",
+    "first": { "h": "First install", "steps": ["Download and run the installer.", "If \"Windows protected your PC\" appears, click \"More info → Run anyway\" (Zipsa is not code-signed yet).", "Click \"Install\" and you're done. Try right-clicking an archive."] },
+    "menu": { "h": "Right-click menu", "p": "Archives get \"Extract with Zipsa ▸ Extract here · Extract to folder · Open with Zipsa · Safety check\"; all files and folders get \"Compress with Zipsa ▸ Compress to ZIP now · Compress… · Smallest 7Z\". On Windows 11 they are under \"Show more options\"." },
+    "auto": { "h": "Automatic updates", "p": "Zipsa checks for a new version at launch and once a day, shows what changed and asks first. A download is used only after its size, SHA-256 and self-test pass. You can turn this off." },
+    "req": { "h": "Requirements", "items": ["Windows 10 (1803 or later) · Windows 11, 64-bit", "About 70 MB of disk space", "RAR and ISO reading uses a component built into Windows"] },
+    "hash": { "h": "Verify the download", "p": "Run <code>Get-FileHash file-name</code> in PowerShell and compare it with the SHA-256 value above." },
+    "remove": { "h": "Uninstall", "p": "Remove \"Zipsa\" in Settings › Apps. The app and its right-click menu are removed; your files and archives are not touched." }
+  }
+}

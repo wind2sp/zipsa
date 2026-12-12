@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- 이 파일은 build-i18n.mjs가 _templates/download.html + i18n/{{_lang}}.json으로 만든 결과입니다. 직접 고치지 말고 템플릿·번역을 고친 뒤 다시 생성하세요. -->
+<html lang="{{_htmlLang}}" data-lang="{{_lang}}" data-root="{{_root}}" data-page="download" data-public="false">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{dl.title|a}}</title>
+<meta name="description" content="{{dl.description|a}}">
+<meta property="og:title" content="{{dl.title|a}}">
+<meta property="og:description" content="{{dl.description|a}}">
+{{> head}}
+</head>
+<body>
+{{> header}}
+
+<main id="main">
+  <section>
+    <div class="wrap narrow">
+      <div class="dl-head">
+        <img src="{{_root}}assets/img/icon-256.png" alt="" width="72" height="72">
+        <div>
+          <h1>{{dl.h1}}</h1>
+          <p class="meta">{{dl.version}} <span data-cfg="version">0.1.0</span> · <span data-cfg="releaseDate">{{dl.releasePending}}</span> · {{dl.license}}</p>
+        </div>
+      </div>
+
+      <div class="choices when-public">
+        <div class="choice rec">
+          <h2>{{dl.setupH}} <span class="tag">{{dl.recommended}}</span></h2>
+          <p>{{dl.setupD}}</p>
+          <a class="btn primary" data-dl="setup" href="https://github.com/wind2sp/zipsa/releases/latest/download/Zipsa-win64-setup.exe">{{dl.setupGet}}</a>
+          <p class="file"><span data-dl-name="setup">Zipsa-win64-setup.exe</span><span data-dl-size="setup"></span></p>
+          <details class="sha"><summary>SHA-256</summary><code id="sha-setup" data-dl-sha="setup">{{dl.hashPending}}</code> <button class="btn small" type="button" data-copy="sha-setup" data-copied="{{dl.copied|a}}" hidden>{{dl.copy}}</button></details>
+        </div>
+        <div class="choice">
+          <h2>{{dl.zipH}}</h2>
+          <p>{{dl.zipD}}</p>
+          <a class="btn" data-dl="win" href="https://github.com/wind2sp/zipsa/releases/latest/download/Zipsa-win64.zip">{{dl.zipGet}}</a>
+          <p class="file"><span data-dl-name="win">Zipsa-win64.zip</span><span data-dl-size="win"></span></p>
+          <details class="sha"><summary>SHA-256</summary><code id="sha-win" data-dl-sha="win">{{dl.hashPending}}</code> <button class="btn small" type="button" data-copy="sha-win" data-copied="{{dl.copied|a}}" hidden>{{dl.copy}}</button></details>
+        </div>
+      </div>
+      <div class="when-private soon"><p class="btn primary" aria-disabled="true">{{dl.soon}}</p><p>{{dl.notice}}</p></div>
+      <p class="release-link when-public"><a data-href="releaseUrl" href="https://github.com/wind2sp/zipsa/releases/latest">{{dl.viewRelease}}</a></p>
+
+      <div class="boxes">
+        <div class="box"><h3>{{dl.first.h}}</h3><ol>{{dl.first.steps}}</ol></div>
+        <div class="box"><h3>{{dl.menu.h}}</h3><p>{{dl.menu.p}}</p></div>
+        <div class="box"><h3>{{dl.auto.h}}</h3><p>{{dl.auto.p}}</p></div>
+        <div class="box"><h3>{{dl.req.h}}</h3><ul>{{dl.req.items}}</ul></div>
+        <div class="box"><h3>{{dl.hash.h}}</h3><p>{{dl.hash.p}}</p></div>
+        <div class="box"><h3>{{dl.remove.h}}</h3><p>{{dl.remove.p}}</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+{{> footer}}
+</body>
+</html>

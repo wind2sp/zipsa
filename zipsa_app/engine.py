@@ -1,0 +1,1228 @@
+"""압축 엔진 — 형식 판별, 목록, 풀기, 만들기, 나누기, 결과 미리 보기.
+
+읽기: ZIP(일반·AES·Zstandard) · 7Z · TAR(.gz .xz .bz2 .zst) · 단일 압축(.gz .xz .bz2 .zst)
+      · 그 밖(RAR·ISO·CAB·LZH·ARJ…)은 Windows 내장 tar.exe(libarchive)
+만들기: ZIP(Deflate·Zstandard·저장, AES-256) · 7Z(LZMA2, AES-256) · TAR 계열
+나눈 파일(.001 .002 …)은 하나로 이어 붙인 것처럼 읽는다.
+"""
+from __future__ import annotations
+
+import bz2
+import gzip
+import io
+import lzma
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import zipfile
+import zlib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Iterable
+
+from . import names
+
+try:
+    from compression import zstd           # Python 3.14+
+except ImportError:                         # pragma: no cover
+    zstd = None
+
+NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+CHUNK = 1 << 20
+CREATE_FORMATS = ("zip", "7z", "tar", "tar.gz", "tar.xz", "tar.bz2", "tar.zst")
+READ_SUFFIXES = (".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".xz", ".txz", ".bz2", ".tbz2", ".zst", ".tzst",
+                 ".iso", ".cab", ".lzh", ".lha", ".arj", ".xar", ".cpio", ".001", ".jar", ".apk", ".whl")
+
+Progress = Callable[[int, int, str], None]
+
+
+class ArchiveError(Exception):
+    pass
+
+
+class PasswordRequired(ArchiveError):
+    pass
+
+
+class WrongPassword(ArchiveError):
+    pass
+
+
+class Cancelled(ArchiveError):
+    pass
+
+
+@dataclass(eq=False)
+class Entry:
+    name: str                   # 보여 줄 이름(고친 이름, '/' 구분)
+    size: int = 0               # 풀었을 때 크기 (-1 = 모름)
+    csize: int = 0              # 압축된 크기 (0 = 모름)
+    is_dir: bool = False
+    mtime: float | None = None
+    encrypted: bool = False
+    raw_name: str = ""          # 압축 파일에 적힌 원래 이름(검사·내부 참조용)
+    encoding: str = ""          # 이름을 판별한 인코딩 (cp949 → 한국어 Windows에서 만든 것)
+    ref: object = None          # 형식별 내부 참조
+
+
+# ---------------------------------------------------------------- 나눈 파일 읽기
+class MultiVolume(io.RawIOBase):
+    """name.001, name.002 … 를 하나의 파일처럼 읽는 스트림 (zipfile·py7zr·tarfile에 그대로 넘김)."""
+
+    def __init__(self, parts: list[Path]):
+        self.parts = parts
+        self.sizes = [p.stat().st_size for p in parts]
+        self.starts = [sum(self.sizes[:i]) for i in range(len(parts))]
+        self.total = sum(self.sizes)
+        self.pos = 0
+        self._fh: dict[int, object] = {}
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.pos
+
+    def seek(self, off, whence=0):
+        self.pos = off if whence == 0 else self.pos + off if whence == 1 else self.total + off
+        return self.pos
+
+    def _f(self, i):
+        if i not in self._fh:
+            self._fh[i] = open(self.parts[i], "rb")
+        return self._fh[i]
+
+    def readinto(self, b):
+        want = len(b)
+        got = 0
+        while got < want and self.pos < self.total:
+            i = max(j for j, s in enumerate(self.starts) if s <= self.pos)
+            f = self._f(i)
+            f.seek(self.pos - self.starts[i])
+            n = f.readinto(memoryview(b)[got:got + min(want - got, self.sizes[i] - (self.pos - self.starts[i]))])
+            if not n:
+                break
+            got += n
+            self.pos += n
+        return got
+
+    def close(self):
+        for f in self._fh.values():
+            f.close()
+        self._fh.clear()
+        super().close()
+
+
+def volume_parts(path: Path) -> list[Path] | None:
+    """'x.zip.001'이면 이어지는 조각 목록. 아니면 None."""
+    m = re.match(r"^(.*)\.(\d{3})$", path.name)
+    if not m:
+        return None
+    base, width = m.group(1), len(m.group(2))
+    parts = []
+    i = 1
+    while True:
+        p = path.with_name(f"{base}.{i:0{width}d}")
+        if not p.is_file():
+            break
+        parts.append(p)
+        i += 1
+    return parts or None
+
+
+def _source(path: Path):
+    parts = volume_parts(path)
+    if parts:
+        return io.BufferedReader(MultiVolume(parts), CHUNK), sum(p.stat().st_size for p in parts)
+    return open(path, "rb"), path.stat().st_size
+
+
+# ---------------------------------------------------------------- 형식 판별
+def sniff(path: Path) -> str:
+    f, _ = _source(path)
+    with f:
+        head = f.read(300)
+        f.seek(0x8001)
+        iso = f.read(5)
+    if head.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
+        return "zip"
+    if head.startswith(b"7z\xbc\xaf\x27\x1c"):
+        return "7z"
+    if len(head) > 262 and head[257:262] == b"ustar":
+        return "tar"
+    if head.startswith((b"\x1f\x8b", b"BZh", b"\xfd7zXZ\x00", b"\x28\xb5\x2f\xfd")):
+        return "compressed"
+    if head.startswith(b"Rar!\x1a\x07"):
+        return "rar"
+    if iso == b"CD001":
+        return "iso"
+    if head.startswith(b"MSCF"):
+        return "cab"
+    if b"PK\x03\x04" in head[:300]:            # 앞에 자동 풀림(sfx) 코드가 붙은 zip일 수 있음
+        return "zip"
+    return "other"
+
+
+def open_archive(path: str | Path, password: str | None = None) -> "Reader":
+    path = Path(path)
+    if not path.is_file():
+        raise ArchiveError(f"not found: {path}")
+    kind = sniff(path)
+    if kind == "zip":
+        return ZipReader(path, password)
+    if kind == "7z":
+        return SevenZipReader(path, password)
+    if kind in ("tar", "compressed"):
+        try:
+            return TarReader(path)
+        except tarfile.TarError:
+            if kind == "compressed":
+                return SingleReader(path)
+            raise
+    return LibarchiveReader(path)
+
+
+# ---------------------------------------------------------------- 읽기 공통
+class Reader:
+    kind = ""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.entries: list[Entry] = []
+        self.archive_size = 0
+        self.password: str | None = None
+
+    @property
+    def needs_password(self) -> bool:
+        return any(e.encrypted for e in self.entries)
+
+    @property
+    def total_size(self) -> int:
+        return sum(max(e.size, 0) for e in self.entries if not e.is_dir)
+
+    def name_encoding(self) -> str:
+        encs = {e.encoding for e in self.entries if e.encoding not in ("", "ascii", "utf-8")}
+        return sorted(encs)[0] if encs else ""
+
+    def nfd_fixed(self) -> int:
+        return sum(1 for e in self.entries if e.raw_name and names.was_nfd(e.raw_name))
+
+    def open_entry(self, e: Entry):
+        raise NotImplementedError
+
+    def read_bytes(self, e: Entry, limit: int = 8 << 20) -> bytes:
+        with self.open_entry(e) as f:
+            return f.read(limit)
+
+    def extract(self, pairs: list[tuple[Entry, Path]], progress: Progress | None = None,
+                cancel: Callable[[], bool] | None = None, conflict: str = "rename") -> list[Path]:
+        total = sum(max(e.size, 0) for e, _ in pairs if not e.is_dir)
+        done = 0
+        written = []
+        for e, target in pairs:
+            if cancel and cancel():
+                raise Cancelled()
+            if e.is_dir:
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target = _resolve_conflict(target, conflict)
+            if target is None:
+                done += max(e.size, 0)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(target.name + ".zipsa-part")
+            try:
+                with self.open_entry(e) as src, open(tmp, "wb") as out:
+                    while True:
+                        if cancel and cancel():
+                            raise Cancelled()
+                        b = src.read(CHUNK)
+                        if not b:
+                            break
+                        out.write(b)
+                        done += len(b)
+                        if progress:
+                            progress(done, total, e.name)
+                os.replace(tmp, target)
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
+            _set_mtime(target, e.mtime)
+            written.append(target)
+        return written
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+
+
+def _resolve_conflict(target: Path, policy: str) -> Path | None:
+    if not target.exists():
+        return target
+    if policy == "overwrite":
+        return target
+    if policy == "skip":
+        return None
+    return names.unique_path(target)
+
+
+def _set_mtime(p: Path, mtime):
+    if mtime:
+        try:
+            os.utime(p, (mtime, mtime))
+        except (OSError, OverflowError, ValueError):
+            pass
+
+
+# ---------------------------------------------------------------- ZIP
+class ZipReader(Reader):
+    kind = "zip"
+
+    def __init__(self, path: Path, password: str | None = None, name_encoding: str | None = None):
+        super().__init__(path)
+        self.password = password
+        self._f, self.archive_size = _source(path)
+        try:
+            self.zf = zipfile.ZipFile(self._f)
+        except zipfile.BadZipFile as e:
+            self._f.close()
+            raise ArchiveError(f"broken zip: {e}") from e
+        self.aes = any(i.compress_type == 99 for i in self.zf.infolist())
+        if self.aes:
+            import pyzipper
+            self.zf.close()
+            self._f.seek(0)
+            self.zf = pyzipper.AESZipFile(self._f)
+        for i in self.zf.infolist():
+            fixed, enc = names.fix_zip_name(i.filename, bool(i.flag_bits & 0x800), name_encoding)
+            try:
+                mt = time.mktime(i.date_time + (0, 0, -1))
+            except (OverflowError, ValueError):
+                mt = None
+            self.entries.append(Entry(fixed.rstrip("/") if i.is_dir() else fixed, i.file_size, i.compress_size,
+                                      i.is_dir(), mt, bool(i.flag_bits & 0x1), i.filename, enc, i))
+
+    def open_entry(self, e: Entry):
+        try:
+            pwd = self.password.encode("utf-8") if (e.encrypted and self.password) else None
+            if e.encrypted and not pwd:
+                raise PasswordRequired()
+            return self.zf.open(e.ref, "r", pwd=pwd)
+        except RuntimeError as ex:
+            msg = str(ex).lower()
+            if "password" in msg or "encrypted" in msg:
+                raise (WrongPassword() if self.password else PasswordRequired()) from ex
+            raise ArchiveError(str(ex)) from ex
+        except NotImplementedError as ex:
+            raise ArchiveError(f"unsupported method: {ex}") from ex
+
+    def check_password(self) -> bool:
+        enc = [e for e in self.entries if e.encrypted and not e.is_dir]
+        if not enc:
+            return True
+        e = min(enc, key=lambda x: x.size)
+        try:
+            with self.open_entry(e) as f:
+                while f.read(CHUNK):
+                    pass
+            return True
+        except (WrongPassword, PasswordRequired, zipfile.BadZipFile):
+            return False
+        except ArchiveError:
+            return False
+
+    def test(self, progress=None, cancel=None) -> list[str]:
+        """모든 파일을 끝까지 읽어 CRC를 확인한다. 깨진 파일 이름 목록."""
+        bad = []
+        total = self.total_size
+        done = 0
+        for e in self.entries:
+            if e.is_dir:
+                continue
+            try:
+                with self.open_entry(e) as f:
+                    while True:
+                        if cancel and cancel():
+                            raise Cancelled()
+                        b = f.read(CHUNK)
+                        if not b:
+                            break
+                        done += len(b)
+                        if progress:
+                            progress(done, total, e.name)
+            except (zipfile.BadZipFile, ArchiveError, zlib.error, EOFError, OSError) as ex:
+                if isinstance(ex, Cancelled):
+                    raise
+                bad.append(e.name)
+        return bad
+
+    def close(self):
+        try:
+            self.zf.close()
+        finally:
+            self._f.close()
+
+
+# ---------------------------------------------------------------- 7Z
+class SevenZipReader(Reader):
+    kind = "7z"
+
+    def __init__(self, path: Path, password: str | None = None):
+        import py7zr
+        super().__init__(path)
+        self.password = password
+        self._py7zr = py7zr
+        self._f, self.archive_size = _source(path)
+        try:
+            self.z = py7zr.SevenZipFile(self._f, "r", password=password)
+        except py7zr.exceptions.PasswordRequired as ex:
+            self._f.close()
+            raise PasswordRequired() from ex
+        except (py7zr.exceptions.Bad7zFile, lzma.LZMAError) as ex:
+            self._f.close()
+            raise (WrongPassword() if password else ArchiveError(str(ex))) from ex
+        except Exception as ex:          # 머리말 암호를 틀리면 여러 종류의 오류가 난다
+            self._f.close()
+            if password:
+                raise WrongPassword() from ex
+            raise ArchiveError(str(ex)) from ex
+        enc = self.z.needs_password()
+        for fi in self.z.list():
+            mt = fi.creationtime.timestamp() if getattr(fi, "creationtime", None) else None
+            nm = names.nfc(fi.filename.replace("\\", "/"))
+            self.entries.append(Entry(nm, fi.uncompressed if not fi.is_directory else 0,
+                                      0, fi.is_directory, mt, enc and not fi.is_directory, fi.filename, "utf-8", fi))
+        if self.entries:                  # 7z는 덩어리(solid)로 압축해 파일별 크기가 없다 → 비율로 나눔
+            tot = sum(e.size for e in self.entries) or 1
+            for e in self.entries:
+                e.csize = int(self.archive_size * e.size / tot)
+
+    def _reopen(self):
+        self.z.close()
+        self._f.seek(0)
+        self.z = self._py7zr.SevenZipFile(self._f, "r", password=self.password)
+
+    def open_entry(self, e: Entry):
+        if e.encrypted and not self.password:
+            raise PasswordRequired()
+        tmp = Path(tempfile.mkdtemp(prefix="zipsa-7z-"))
+        try:
+            self._reopen()
+            self.z.extract(path=tmp, targets=[e.raw_name])
+            data = (tmp / e.raw_name).read_bytes()
+        except Exception as ex:
+            raise (WrongPassword() if self.password else ArchiveError(str(ex))) from ex
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return io.BytesIO(data)
+
+    def check_password(self) -> bool:
+        if not self.needs_password:
+            return True
+        files = [e for e in self.entries if not e.is_dir]
+        if not files:
+            return True
+        try:
+            self.open_entry(min(files, key=lambda x: x.size))
+            return True
+        except ArchiveError:
+            return False
+
+    def extract(self, pairs, progress=None, cancel=None, conflict="rename"):
+        if any(e.encrypted for e, _ in pairs) and not self.password:
+            raise PasswordRequired()
+        root = pairs[0][1].parent if pairs else Path(".")
+        staging = Path(tempfile.mkdtemp(prefix=".zipsa-", dir=_staging_base(pairs)))
+        total = sum(max(e.size, 0) for e, _ in pairs if not e.is_dir)
+        state = {"done": 0, "cur": ""}
+        cb = _SevenCallback(self._py7zr, state, total, progress, cancel)
+        try:
+            self._reopen()
+            targets = [e.raw_name for e, _ in pairs]
+            try:
+                self.z.extract(path=staging, targets=targets, callback=cb)
+            except Cancelled:
+                raise
+            except Exception as ex:
+                if cancel and cancel():
+                    raise Cancelled() from ex
+                raise (WrongPassword() if self.password else ArchiveError(str(ex))) from ex
+            return _move_staged(staging, pairs, conflict)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+        del root
+
+    def close(self):
+        try:
+            self.z.close()
+        finally:
+            self._f.close()
+
+
+def _make_seven_callback_class(py7zr):
+    from py7zr.callbacks import ExtractCallback
+
+    class _CB(ExtractCallback):
+        def __init__(self, state, total, progress, cancel):
+            self.state, self.total, self.progress, self.cancel = state, total, progress, cancel
+
+        def report_start_preparation(self):
+            pass
+
+        def report_start(self, processing_file_path, processing_bytes):
+            self.state["cur"] = str(processing_file_path)
+
+        def report_update(self, decompressed_bytes):
+            if self.cancel and self.cancel():
+                raise Cancelled()
+            try:
+                self.state["done"] += int(decompressed_bytes)
+            except (TypeError, ValueError):
+                pass
+            if self.progress:
+                self.progress(min(self.state["done"], self.total), self.total, self.state["cur"])
+
+        def report_end(self, processing_file_path, wrote_bytes):
+            if self.cancel and self.cancel():
+                raise Cancelled()
+
+        def report_postprocess(self):
+            pass
+
+        def report_warning(self, message):
+            pass
+
+    return _CB
+
+
+_SEVEN_CB = None
+
+
+def _SevenCallback(py7zr, state, total, progress, cancel):
+    global _SEVEN_CB
+    if _SEVEN_CB is None:
+        _SEVEN_CB = _make_seven_callback_class(py7zr)
+    return _SEVEN_CB(state, total, progress, cancel)
+
+
+def _staging_base(pairs) -> str:
+    """임시로 풀 곳: 목적지와 같은 드라이브(옮기기가 이름 바꾸기로 끝나게)."""
+    for _, t in pairs:
+        p = t.parent
+        while not p.exists() and p != p.parent:
+            p = p.parent
+        return str(p)
+    return tempfile.gettempdir()
+
+
+def _move_staged(staging: Path, pairs, conflict) -> list[Path]:
+    written = []
+    for e, target in pairs:
+        src = staging / e.raw_name.replace("\\", "/")
+        if e.is_dir:
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        if not src.is_file():
+            continue
+        t = _resolve_conflict(target, conflict)
+        if t is None:
+            continue
+        t.parent.mkdir(parents=True, exist_ok=True)
+        if t.exists():
+            t.unlink()
+        shutil.move(str(src), str(t))
+        _set_mtime(t, e.mtime)
+        written.append(t)
+    return written
+
+
+# ---------------------------------------------------------------- TAR
+class TarReader(Reader):
+    kind = "tar"
+
+    def __init__(self, path: Path):
+        super().__init__(path)
+        self._f, self.archive_size = _source(path)
+        try:
+            self.tf = tarfile.open(fileobj=self._f, mode="r:*")
+            members = self.tf.getmembers()
+        except Exception:
+            self._f.close()
+            raise
+        for m in members:
+            if not (m.isfile() or m.isdir()):
+                continue                # 링크·장치 파일은 풀지 않는다
+            raw = m.name
+            nm = names.nfc(raw)
+            self.entries.append(Entry(nm.rstrip("/"), m.size if m.isfile() else 0, 0, m.isdir(), m.mtime,
+                                      False, raw, "utf-8", m))
+        tot = sum(e.size for e in self.entries) or 1
+        for e in self.entries:
+            e.csize = int(self.archive_size * e.size / tot)
+
+    def open_entry(self, e: Entry):
+        f = self.tf.extractfile(e.ref)
+        if f is None:
+            raise ArchiveError("not a regular file")
+        return f
+
+    def close(self):
+        try:
+            self.tf.close()
+        finally:
+            self._f.close()
+
+
+class SingleReader(Reader):
+    """tar가 아닌 .gz/.bz2/.xz/.zst 하나짜리 압축 파일."""
+    kind = "single"
+
+    def __init__(self, path: Path):
+        super().__init__(path)
+        self.archive_size = path.stat().st_size
+        with open(path, "rb") as f:
+            head = f.read(6)
+        self.opener = (gzip.open if head.startswith(b"\x1f\x8b") else bz2.open if head.startswith(b"BZh")
+                       else lzma.open if head.startswith(b"\xfd7zXZ") else (zstd.open if zstd else None))
+        if self.opener is None:
+            raise ArchiveError("zstd is not available")
+        stem = path.stem if path.suffix.lower() in (".gz", ".bz2", ".xz", ".zst") else path.name + ".out"
+        self.entries.append(Entry(stem, -1, self.archive_size, False, path.stat().st_mtime, False, stem, "utf-8"))
+
+    def open_entry(self, e: Entry):
+        return self.opener(self.path, "rb")
+
+
+# ---------------------------------------------------------------- 그 밖 (Windows tar.exe = libarchive)
+def bsdtar() -> str | None:
+    if sys.platform == "win32":
+        p = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
+        return str(p) if p.is_file() else None
+    return shutil.which("bsdtar")
+
+
+_LS = re.compile(rb"^([\-dlbcps][\-rwxsStT]{9})\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\d+\s+[\d:]+\s(.*)$")
+
+
+class LibarchiveReader(Reader):
+    kind = "libarchive"
+
+    def __init__(self, path: Path):
+        super().__init__(path)
+        self.tar = bsdtar()
+        if not self.tar:
+            raise ArchiveError("this format needs Windows 10 (1803) or later")
+        if volume_parts(path):
+            raise ArchiveError("split archives of this format are not supported")
+        self.archive_size = path.stat().st_size
+        r = subprocess.run([self.tar, "-tvf", str(path)], capture_output=True, creationflags=NOWIN, timeout=600)
+        if r.returncode != 0:
+            err = r.stderr.decode("utf-8", "replace").strip()
+            if "passphrase" in err.lower() or "encrypt" in err.lower():
+                raise PasswordRequired()
+            raise ArchiveError(err or "unsupported archive")
+        for line in r.stdout.splitlines():
+            m = _LS.match(line.rstrip(b"\r"))
+            if not m:
+                continue
+            perm, size, raw = m.group(1), int(m.group(2)), m.group(3)
+            if perm[:1] not in (b"-", b"d"):
+                continue
+            nm, enc = names.decode_bytes(raw)
+            nm = names.nfc(nm)
+            self.entries.append(Entry(nm.rstrip("/"), size, 0, perm[:1] == b"d", None, False, nm, enc))
+        tot = sum(e.size for e in self.entries) or 1
+        for e in self.entries:
+            e.csize = int(self.archive_size * e.size / tot)
+        self._staged: Path | None = None
+
+    def _stage_all(self, cancel=None) -> Path:
+        if self._staged and self._staged.is_dir():
+            return self._staged
+        tmp = Path(tempfile.mkdtemp(prefix="zipsa-la-"))
+        p = subprocess.Popen([self.tar, "-xf", str(self.path), "-C", str(tmp)], creationflags=NOWIN,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        while p.poll() is None:
+            if cancel and cancel():
+                p.kill()
+                shutil.rmtree(tmp, ignore_errors=True)
+                raise Cancelled()
+            time.sleep(0.1)
+        if p.returncode != 0:
+            err = (p.stderr.read() if p.stderr else b"").decode("utf-8", "replace")
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise ArchiveError(err.strip() or "extract failed")
+        self._staged = tmp
+        return tmp
+
+    def open_entry(self, e: Entry):
+        return open(self._stage_all() / e.raw_name, "rb")
+
+    def extract(self, pairs, progress=None, cancel=None, conflict="rename"):
+        """tar.exe로 임시 폴더에 모두 푼 뒤, 고른 파일만 안전한 이름으로 옮긴다.
+        (tar.exe가 보여 주는 이름은 시스템 코드 페이지라 바뀔 수 있으므로 실제로 풀린 파일 이름을 기준으로 맞춘다)"""
+        if not pairs:
+            return []
+        total = sum(max(e.size, 0) for e, _ in pairs if not e.is_dir)
+        if progress:
+            progress(0, total, "")
+        staged = self._stage_all(cancel)
+        e0, t0 = pairs[0]
+        base = t0
+        for _ in names.safe_parts(e0.name):
+            base = base.parent
+        wanted = {names.nfc(e.name) for e, _ in pairs}
+        everything = len(wanted) >= len([e for e in self.entries if not names.is_junk(e.name)])
+        out = []
+        done = 0
+        for src in sorted(staged.rglob("*")):
+            if cancel and cancel():
+                raise Cancelled()
+            rel = names.nfc(src.relative_to(staged).as_posix())
+            if names.is_junk(rel) or not (everything or rel in wanted):
+                continue
+            parts = names.safe_parts(rel)
+            if not parts:
+                continue
+            target = base.joinpath(*parts)
+            if src.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            t = _resolve_conflict(target, conflict)
+            if t is None:
+                continue
+            t.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, t)
+            out.append(t)
+            done += src.stat().st_size
+            if progress:
+                progress(min(done, total or done), total or done, rel)
+        return out
+
+    def close(self):
+        if self._staged:
+            shutil.rmtree(self._staged, ignore_errors=True)
+            self._staged = None
+
+
+# ---------------------------------------------------------------- 풀기 계획
+def top_level(entries: Iterable[Entry]) -> set[str]:
+    return {e.name.split("/", 1)[0] for e in entries if e.name}
+
+
+def archive_stem(path: Path) -> str:
+    n = path.name
+    n = re.sub(r"\.\d{3}$", "", n)
+    n = re.sub(r"\.part\d+$", "", n, flags=re.I)
+    for suf in (".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst"):
+        if n.lower().endswith(suf):
+            return n[: -len(suf)]
+    return n.rsplit(".", 1)[0] if "." in n else n + "_files"
+
+
+def plan_extract(reader: Reader, dest_root: Path, mode: str = "smart", skip_junk: bool = True,
+                 exclude: set[str] | None = None, only: list[Entry] | None = None) -> tuple[Path, list[tuple[Entry, Path]]]:
+    """mode: smart(폴더가 하나면 그대로, 여럿이면 새 폴더) · folder(늘 새 폴더) · here(그대로)."""
+    exclude = exclude or set()
+    items = [e for e in (only if only is not None else reader.entries)
+             if not (skip_junk and names.is_junk(e.name)) and e.name not in exclude]
+    tops = top_level(items)
+    if mode == "here":
+        base = dest_root
+    elif mode == "smart" and len(tops) == 1 and (
+            any(e.is_dir and e.name == next(iter(tops)) for e in items)
+            or any(e.name.startswith(next(iter(tops)) + "/") for e in items)
+            or len(items) == 1):
+        base = dest_root
+    else:
+        base = names.unique_path(dest_root / archive_stem(reader.path))
+    pairs = []
+    root = base.resolve()
+    for e in items:
+        parts = names.safe_parts(e.name)
+        if not parts:
+            continue
+        t = base.joinpath(*parts)
+        if root not in t.resolve().parents and t.resolve() != root:
+            continue                    # 폴더 밖으로 나가는 경로는 풀지 않는다
+        pairs.append((e, t))
+    return base, pairs
+
+
+def extract_all(path, dest_root=None, password=None, mode="smart", skip_junk=True, exclude=None,
+                progress=None, cancel=None, conflict="rename") -> Path:
+    path = Path(path)
+    dest_root = Path(dest_root) if dest_root else path.parent
+    with open_archive(path, password) as r:
+        if r.needs_password and not r.password:
+            raise PasswordRequired()
+        base, pairs = plan_extract(r, dest_root, mode, skip_junk, exclude)
+        base.mkdir(parents=True, exist_ok=True)
+        r.extract(pairs, progress, cancel, conflict)
+        return base
+
+
+# ---------------------------------------------------------------- 만들기
+@dataclass
+class CreateOptions:
+    fmt: str = "zip"              # CREATE_FORMATS
+    method: str = "deflate"       # zip: deflate · zstd · store
+    level: int = 6                # 0(저장)…9(가장 작게)
+    password: str = ""
+    encrypt_names: bool = False   # 7z: 파일 이름까지 암호화
+    split_bytes: int = 0          # 0 = 나누지 않음
+    independent: bool = False     # 나눌 때 각 조각을 따로 열리는 압축 파일로(메일용)
+    skip_junk: bool = True
+    threads: int = 0
+
+
+@dataclass
+class SourceFile:
+    path: Path
+    arcname: str
+    size: int
+    is_dir: bool = False
+
+
+def collect(sources: Iterable[str | Path], skip_junk: bool = True) -> list[SourceFile]:
+    out: list[SourceFile] = []
+    for s in sources:
+        s = Path(s)
+        if s.is_dir():
+            base = s.parent
+            out.append(SourceFile(s, names.nfc(s.name), 0, True))
+            for root, dirs, files in os.walk(s):
+                dirs.sort()
+                rp = Path(root)
+                for d in list(dirs):
+                    arc = names.nfc((rp / d).relative_to(base).as_posix())
+                    if skip_junk and names.is_junk(arc + "/x"):
+                        dirs.remove(d)
+                        continue
+                    out.append(SourceFile(rp / d, arc, 0, True))
+                for fn in sorted(files):
+                    p = rp / fn
+                    arc = names.nfc(p.relative_to(base).as_posix())
+                    if skip_junk and names.is_junk(arc):
+                        continue
+                    try:
+                        out.append(SourceFile(p, arc, p.stat().st_size))
+                    except OSError:
+                        continue
+        elif s.is_file():
+            if skip_junk and names.is_junk(s.name):
+                continue
+            out.append(SourceFile(s, names.nfc(s.name), s.stat().st_size))
+    return out
+
+
+def zstd_level(level: int) -> int:
+    return max(1, min(19, round(1 + (max(level, 1) - 1) * 18 / 8)))
+
+
+def default_suffix(fmt: str) -> str:
+    return "." + fmt
+
+
+def create(sources, out_path, opts: CreateOptions, progress: Progress | None = None,
+           cancel: Callable[[], bool] | None = None) -> list[Path]:
+    """압축 파일을 만들고 만든 파일 목록을 돌려준다(나누면 여러 개)."""
+    files = collect(sources, opts.skip_junk) if not (sources and isinstance(sources[0], SourceFile)) else list(sources)
+    if not files:
+        raise ArchiveError("nothing to compress")
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if opts.split_bytes and opts.independent and opts.fmt in ("zip", "7z"):
+        return _create_independent(files, out_path, opts, progress, cancel)
+    total = sum(f.size for f in files)
+    tracker = _Tracker(total, progress, cancel)
+    tmp = out_path.with_name(out_path.name + ".zipsa-part")
+    try:
+        _write_one(files, tmp, opts, tracker)
+        final = names.unique_path(out_path)
+        os.replace(tmp, final)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    if opts.split_bytes and final.stat().st_size > opts.split_bytes:
+        return split_file(final, opts.split_bytes)
+    return [final]
+
+
+class _Tracker:
+    def __init__(self, total, progress, cancel):
+        self.total, self.progress, self.cancel = max(total, 1), progress, cancel
+        self.done = 0
+
+    def add(self, n, name=""):
+        self.done += n
+        if self.progress:
+            self.progress(min(self.done, self.total), self.total, name)
+
+    def check(self):
+        if self.cancel and self.cancel():
+            raise Cancelled()
+
+
+class _ProgressFile(io.RawIOBase):
+    def __init__(self, f, tracker: _Tracker, name: str):
+        self.f, self.t, self.name = f, tracker, name
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        self.t.check()
+        n = self.f.readinto(b)
+        if n:
+            self.t.add(n, self.name)
+        return n
+
+    def read(self, n=-1):
+        self.t.check()
+        b = self.f.read(n)
+        if b:
+            self.t.add(len(b), self.name)
+        return b
+
+
+class _ProgressBuffered(io.BufferedIOBase):
+    """py7zr.writef는 BufferedIOBase(크기를 seek로 잼)만 받는다."""
+
+    def __init__(self, f, tracker: _Tracker, name: str):
+        self.f, self.t, self.name = f, tracker, name
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def seek(self, off, whence=0):
+        return self.f.seek(off, whence)
+
+    def tell(self):
+        return self.f.tell()
+
+    def read(self, n=-1):
+        self.t.check()
+        b = self.f.read(n)
+        if b:
+            self.t.add(len(b), self.name)
+        return b
+
+    def read1(self, n=-1):
+        return self.read(n)
+
+
+def _zip_info(f: SourceFile, compress_type: int, level) -> zipfile.ZipInfo:
+    st = f.path.stat()
+    zi = zipfile.ZipInfo.from_file(f.path, f.arcname + ("/" if f.is_dir else ""))
+    zi.compress_type = zipfile.ZIP_STORED if f.is_dir else compress_type
+    if not f.is_dir and level is not None:
+        zi.compress_level = level
+    del st
+    return zi
+
+
+def _write_one(files: list[SourceFile], out: Path, opts: CreateOptions, t: _Tracker):
+    fmt = opts.fmt
+    if fmt == "zip":
+        if opts.password:
+            import pyzipper
+            ct = zipfile.ZIP_STORED if opts.method == "store" or opts.level == 0 else zipfile.ZIP_DEFLATED
+            with pyzipper.AESZipFile(out, "w", compression=ct, compresslevel=opts.level or None,
+                                     encryption=pyzipper.WZ_AES, allowZip64=True) as z:
+                z.setpassword(opts.password.encode("utf-8"))
+                z.setencryption(pyzipper.WZ_AES, nbits=256)
+                for f in files:
+                    t.check()
+                    if f.is_dir:
+                        z.writestr(f.arcname + "/", b"")
+                        continue
+                    with open(f.path, "rb") as src:
+                        data = src.read()          # pyzipper는 스트림 쓰기에서 AES를 지원하지 않는다
+                    zi = z.zipinfo_cls(f.arcname, time.localtime(f.path.stat().st_mtime)[:6])
+                    zi.compress_type = ct
+                    z.writestr(zi, data)
+                    t.add(len(data), f.arcname)
+            return
+        if opts.method == "store" or opts.level == 0:
+            ct, lv = zipfile.ZIP_STORED, None
+        elif opts.method == "zstd" and hasattr(zipfile, "ZIP_ZSTANDARD"):
+            ct, lv = zipfile.ZIP_ZSTANDARD, zstd_level(opts.level)
+        else:
+            ct, lv = zipfile.ZIP_DEFLATED, opts.level
+        with zipfile.ZipFile(out, "w", ct, allowZip64=True) as z:
+            for f in files:
+                t.check()
+                zi = _zip_info(f, ct, lv)
+                if f.is_dir:
+                    z.writestr(zi, b"")
+                    continue
+                with open(f.path, "rb") as src, z.open(zi, "w", force_zip64=f.size > (1 << 31)) as dst:
+                    while True:
+                        t.check()
+                        b = src.read(CHUNK)
+                        if not b:
+                            break
+                        dst.write(b)
+                        t.add(len(b), f.arcname)
+        return
+    if fmt == "7z":
+        import py7zr
+        filters = [{"id": py7zr.FILTER_LZMA2, "preset": max(0, min(9, opts.level))}] if opts.level else \
+                  [{"id": py7zr.FILTER_COPY}]
+        if opts.password:
+            filters.append({"id": py7zr.FILTER_CRYPTO_AES256_SHA256})
+        with py7zr.SevenZipFile(out, "w", filters=filters, password=opts.password or None,
+                                header_encryption=bool(opts.password and opts.encrypt_names)) as z:
+            for f in files:
+                t.check()
+                if f.is_dir:
+                    z.write(f.path, f.arcname)
+                    continue
+                with open(f.path, "rb") as src:
+                    z.writef(_ProgressBuffered(src, t, f.arcname), f.arcname)
+        return
+    if fmt.startswith("tar"):
+        mode = {"tar": "w", "tar.gz": "w:gz", "tar.xz": "w:xz", "tar.bz2": "w:bz2", "tar.zst": "w:zst"}[fmt]
+        kw = {}
+        if fmt in ("tar.gz", "tar.bz2"):
+            kw["compresslevel"] = max(1, opts.level)
+        elif fmt == "tar.xz":
+            kw["preset"] = opts.level
+        elif fmt == "tar.zst":
+            kw["level"] = zstd_level(opts.level)
+        with tarfile.open(out, mode, format=tarfile.PAX_FORMAT, **kw) as tf:
+            for f in files:
+                t.check()
+                ti = tf.gettarinfo(str(f.path), f.arcname)
+                if f.is_dir:
+                    tf.addfile(ti)
+                    continue
+                with open(f.path, "rb") as src:
+                    tf.addfile(ti, _ProgressFile(src, t, f.arcname))
+        return
+    raise ArchiveError(f"unknown format: {fmt}")
+
+
+def _create_independent(files, out_path: Path, opts: CreateOptions, progress, cancel) -> list[Path]:
+    """조각마다 따로 열리는 압축 파일로 나눈다: 이름.part1.zip, 이름.part2.zip …
+    한 파일이 조각 크기보다 크면 그 조각만 .001 .002로 나눈다."""
+    limit = opts.split_bytes
+    groups: list[list[SourceFile]] = []
+    cur: list[SourceFile] = []
+    cur_size = 0
+    for f in files:
+        if f.is_dir:
+            continue
+        cost = f.size + 512 + len(f.arcname.encode()) * 2
+        if cur and cur_size + cost > limit * 0.97:
+            groups.append(cur)
+            cur, cur_size = [], 0
+        cur.append(f)
+        cur_size += cost
+    if cur:
+        groups.append(cur)
+    total = sum(f.size for f in files)
+    t = _Tracker(total, progress, cancel)
+    stem = out_path.name[: -len(out_path.suffix)] if out_path.suffix else out_path.name
+    suffix = out_path.suffix or ".zip"
+    outs: list[Path] = []
+    single = len(groups) == 1
+    for i, g in enumerate(groups, 1):
+        target = out_path if single else out_path.with_name(f"{stem}.part{i}{suffix}")
+        target = names.unique_path(target)
+        tmp = target.with_name(target.name + ".zipsa-part")
+        try:
+            _write_one(g, tmp, opts, t)
+            os.replace(tmp, target)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            for o in outs:
+                o.unlink(missing_ok=True)
+            raise
+        if target.stat().st_size > limit:
+            outs += split_file(target, limit)
+        else:
+            outs.append(target)
+    return outs
+
+
+def split_file(path: Path, size: int) -> list[Path]:
+    """7-Zip과 같은 방식으로 나눈다: 이름.zip.001, 이름.zip.002 … (원본은 지움)"""
+    outs = []
+    with open(path, "rb") as f:
+        i = 1
+        while True:
+            p = path.with_name(f"{path.name}.{i:03d}")
+            written = 0
+            with open(p, "wb") as o:
+                while written < size:
+                    b = f.read(min(CHUNK, size - written))
+                    if not b:
+                        break
+                    o.write(b)
+                    written += len(b)
+            if written == 0:
+                p.unlink()
+                break
+            outs.append(p)
+            i += 1
+    path.unlink()
+    return outs
+
+
+# ---------------------------------------------------------------- 압축 전 결과 미리 보기
+ALREADY_COMPRESSED = {
+    "jpg", "jpeg", "png", "gif", "webp", "heic", "avif", "mp3", "aac", "m4a", "ogg", "opus", "flac", "mp4", "mkv",
+    "mov", "avi", "webm", "zip", "7z", "rar", "gz", "xz", "bz2", "zst", "docx", "xlsx", "pptx", "hwpx", "apk",
+    "jar", "pdf", "woff2",
+}
+
+
+@dataclass
+class Estimate:
+    total: int
+    est_size: int
+    seconds: float
+    compressed_share: float      # 이미 압축된 파일이 차지하는 비율(바이트)
+    files: int
+    sample_bytes: int = 0
+    by_ext: dict = field(default_factory=dict)
+
+    @property
+    def ratio(self) -> float:
+        return self.est_size / self.total if self.total else 1.0
+
+
+def _codec(opts: CreateOptions):
+    lv = opts.level
+    if lv == 0 or (opts.fmt == "zip" and opts.method == "store") or opts.fmt == "tar":
+        return None
+    if opts.fmt in ("7z", "tar.xz"):
+        return lambda b: lzma.compress(b, preset=lv)
+    if opts.fmt == "tar.bz2":
+        return lambda b: bz2.compress(b, max(1, lv))
+    if (opts.fmt == "zip" and opts.method == "zstd" and not opts.password) or opts.fmt == "tar.zst":
+        if zstd:
+            zl = zstd_level(lv)
+            return lambda b: zstd.compress(b, level=zl)
+    return lambda b: zlib.compress(b, lv)
+
+
+def estimate(files: list[SourceFile], opts: CreateOptions, budget: int = 12 << 20, chunk: int = 192 << 10) -> Estimate:
+    regular = [f for f in files if not f.is_dir]
+    total = sum(f.size for f in regular)
+    comp_bytes = sum(f.size for f in regular if f.path.suffix.lower().lstrip(".") in ALREADY_COMPRESSED)
+    codec = _codec(opts)
+    overhead = sum(100 + 2 * len(f.arcname.encode()) for f in files)
+    if codec is None or total == 0:
+        return Estimate(total, total + overhead, total / (400 << 20), comp_bytes / total if total else 0, len(regular))
+    ordered = sorted(regular, key=lambda f: -f.size)
+    step = max(1, len(ordered) // max(1, budget // chunk))
+    sample = ordered[::step][: max(1, budget // chunk)]
+    ratios: dict[str, list[float]] = {}
+    raw_n = comp_n = 0
+    t0 = time.perf_counter()
+    for f in sample:
+        try:
+            with open(f.path, "rb") as fh:
+                if f.size > chunk * 2:
+                    fh.seek(f.size // 2)
+                b = fh.read(chunk)
+        except OSError:
+            continue
+        if not b:
+            continue
+        c = len(codec(b))
+        raw_n += len(b)
+        comp_n += c
+        ratios.setdefault(f.path.suffix.lower(), []).append(c / len(b))
+    elapsed = max(time.perf_counter() - t0, 1e-4)
+    overall = comp_n / raw_n if raw_n else 1.0
+    est = 0
+    for f in regular:
+        r = ratios.get(f.path.suffix.lower())
+        est += f.size * (sum(r) / len(r) if r else overall)
+    speed = raw_n / elapsed if raw_n else 50 << 20
+    return Estimate(total, int(min(est, total * 1.01)) + overhead, total / speed, comp_bytes / total if total else 0,
+                    len(regular), raw_n, {k: sum(v) / len(v) for k, v in ratios.items()})
+
+
+# ---------------------------------------------------------------- 보내기 맞춤 설정
+MB = 1024 * 1024
+PRESETS = {
+    "standard": CreateOptions("zip", "deflate", 6),
+    "mail": CreateOptions("zip", "deflate", 6, split_bytes=18 * MB, independent=True),   # 메일 첨부 25MB(인코딩 포함)
+    "messenger": CreateOptions("zip", "deflate", 6, split_bytes=300 * MB, independent=True),
+    "usb": CreateOptions("zip", "deflate", 5, split_bytes=4000 * MB),                  # FAT32 한 파일 4GB 제한
+    "smallest": CreateOptions("7z", "", 9),
+    "fastest": CreateOptions("zip", "deflate", 1),
+}
+
+
+def preset(name: str) -> CreateOptions:
+    import copy
+    return copy.deepcopy(PRESETS.get(name, PRESETS["standard"]))
+
+
+# ---------------------------------------------------------------- 압축 단계 (숫자 대신 쓰임새로 고름)
+LEVELS = {"store": 0, "fast": 1, "normal": 6, "small": 8, "max": 9}
+
+
+def level_name(level: int) -> str:
+    return min(LEVELS, key=lambda k: abs(LEVELS[k] - level))
+
+
+# ---------------------------------------------------------------- 만든 뒤 검사
+def verify(outs: list[Path], password: str | None = None, progress: Progress | None = None,
+           cancel: Callable[[], bool] | None = None) -> list[str]:
+    """만든 압축 파일을 다시 열어 끝까지 읽어 본다. 문제가 있는 파일 이름 목록(비면 정상)."""
+    bad: list[str] = []
+    firsts = [o for o in outs if not re.search(r"\.\d{3}$", o.name) or o.name.endswith(".001")]
+    for o in firsts:
+        try:
+            with open_archive(o, password or None) as r:
+                if isinstance(r, ZipReader):
+                    bad += r.test(progress, cancel)
+                elif isinstance(r, SevenZipReader):
+                    r._reopen()
+                    res = r.z.testzip()
+                    if res:
+                        bad.append(str(res))
+                else:
+                    total = r.total_size
+                    done = 0
+                    for e in r.entries:
+                        if e.is_dir:
+                            continue
+                        with r.open_entry(e) as f:
+                            while True:
+                                if cancel and cancel():
+                                    raise Cancelled()
+                                b = f.read(CHUNK)
+                                if not b:
+                                    break
+                                done += len(b)
+                                if progress:
+                                    progress(done, total, e.name)
+        except Cancelled:
+            raise
+        except Exception as ex:          # 열리지 않으면 그 압축 파일 전체가 문제
+            bad.append(f"{o.name}: {ex}")
+    return bad

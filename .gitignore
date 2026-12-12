@@ -1,0 +1,9 @@
+build/
+dist/
+*.spec
+*.log
+__pycache__/
+*.pyc
+.venv/
+packaging/installer/*.exe
+website/node_modules/

@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- 이 파일은 build-i18n.mjs가 _templates/index.html + i18n/{{_lang}}.json으로 만든 결과입니다. 직접 고치지 말고 템플릿·번역을 고친 뒤 다시 생성하세요. -->
+<html lang="{{_htmlLang}}" data-lang="{{_lang}}" data-root="{{_root}}" data-page="index" data-public="false">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{index.title|a}}</title>
+<meta name="description" content="{{index.description|a}}">
+<meta property="og:title" content="{{index.title|a}}">
+<meta property="og:description" content="{{index.description|a}}">
+{{> head}}
+</head>
+<body>
+{{> header}}
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">{{index.eyebrow}}</p>
+        <h1>{{index.h1}}</h1>
+        <p class="lead">{{index.lead}}</p>
+        <div class="cta">
+          <a class="btn primary" href="download.html">{{index.ctaDownload}}</a>
+          <a class="btn" data-href="repoUrl" href="https://github.com/wind2sp/zipsa" rel="noopener">{{index.ctaGithub}}</a>
+        </div>
+        <p class="meta">{{index.metaVersion}} <span data-cfg="version">0.1.0</span> · {{index.metaRest}}</p>
+      </div>
+      <figure class="shot"><img src="{{_root}}assets/img/archive{{index.shotSuffix}}.png" alt="{{index.shotAlt|a}}" width="1040" height="660"></figure>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2 class="sec-title">{{index.pains.h2}}</h2>
+      <div class="pains">
+        <div><p class="q">{{index.pains.q1}}</p><p>{{index.pains.a1}}</p></div>
+        <div><p class="q">{{index.pains.q2}}</p><p>{{index.pains.a2}}</p></div>
+        <div><p class="q">{{index.pains.q3}}</p><p>{{index.pains.a3}}</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2 class="sec-title">{{index.feat.h2}}</h2>
+      <p class="sec-lead">{{index.feat.p}}</p>
+      <dl class="feats">
+        <div><dt>{{index.feat.safe.h}}</dt><dd>{{index.feat.safe.p}}</dd></div>
+        <div><dt>{{index.feat.names.h}}</dt><dd>{{index.feat.names.p}}</dd></div>
+        <div><dt>{{index.feat.send.h}}</dt><dd>{{index.feat.send.p}}</dd></div>
+        <div><dt>{{index.feat.estimate.h}}</dt><dd>{{index.feat.estimate.p}}</dd></div>
+        <div><dt>{{index.feat.password.h}}</dt><dd>{{index.feat.password.p}}</dd></div>
+        <div><dt>{{index.feat.menu.h}}</dt><dd>{{index.feat.menu.p}}</dd></div>
+        <div><dt>{{index.feat.smart.h}}</dt><dd>{{index.feat.smart.p}}</dd></div>
+        <div><dt>{{index.feat.verify.h}}</dt><dd>{{index.feat.verify.p}}</dd></div>
+        <div><dt>{{index.feat.noads.h}}</dt><dd>{{index.feat.noads.p}}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="band" id="safety">
+    <div class="wrap split">
+      <div>
+        <h2 class="sec-title left">{{index.safety.h2}}</h2>
+        <p class="sec-lead left">{{index.safety.p}}</p>
+        <ul class="ticks">{{index.safety.items}}</ul>
+        <p class="note">{{index.safety.note}}</p>
+      </div>
+      <figure class="shot small"><img src="{{_root}}assets/img/safety{{index.shotSuffix}}.png" alt="{{index.safety.alt|a}}" width="560" height="380" loading="lazy"></figure>
+    </div>
+  </section>
+
+  <section id="send">
+    <div class="wrap split">
+      <figure class="shot small"><img src="{{_root}}assets/img/compress{{index.shotSuffix}}.png" alt="{{index.send.alt|a}}" width="620" height="540" loading="lazy"></figure>
+      <div>
+        <h2 class="sec-title left">{{index.send.h2}}</h2>
+        <p class="sec-lead left">{{index.send.p}}</p>
+        <table class="presets">
+          <tbody>{{index.send.rows}}</tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="formats">
+    <div class="wrap">
+      <h2 class="sec-title">{{index.formats.h2}}</h2>
+      <div class="formats">
+        <div><h3>{{index.formats.makeH}}</h3><p class="mono">ZIP (Deflate · Zstandard · AES-256) · 7Z (LZMA2 · AES-256) · TAR · TAR.GZ · TAR.XZ · TAR.BZ2 · TAR.ZST</p></div>
+        <div><h3>{{index.formats.readH}}</h3><p class="mono">ZIP · 7Z · RAR · RAR5 · TAR · GZ · XZ · BZ2 · ZST · ISO · CAB · LZH · ARJ · XAR · CPIO · .001</p></div>
+      </div>
+      <p class="note center">{{index.formats.note}}</p>
+    </div>
+  </section>
+
+  <section id="cli">
+    <div class="wrap split">
+      <div>
+        <h2 class="sec-title left">{{index.cli.h2}}</h2>
+        <p class="sec-lead left">{{index.cli.p}}</p>
+      </div>
+      <pre class="code" translate="no"><span class="dim"># {{index.cli.c1}}</span>
+Zipsa.exe check invoice.zip
+<span class="dim"># {{index.cli.c2}}</span>
+Zipsa.exe x photos.7z -o D:\photos --skip-risky
+<span class="dim"># {{index.cli.c3}}</span>
+Zipsa.exe a report.zip ./report --preset mail</pre>
+    </div>
+  </section>
+
+  <section class="band" id="faq">
+    <div class="wrap narrow">
+      <h2 class="sec-title">{{index.faq.h2}}</h2>
+      <div class="faq">
+{{_faq}}
+      </div>
+    </div>
+  </section>
+
+  <section class="last">
+    <div class="wrap center">
+      <h2 class="sec-title">{{index.last.h2}}</h2>
+      <p class="sec-lead">{{index.last.p}}</p>
+      <div class="cta center"><a class="btn primary" href="download.html">{{index.ctaDownload}}</a><a class="btn" data-href="repoUrl" href="https://github.com/wind2sp/zipsa" rel="noopener">{{index.ctaGithub}}</a></div>
+    </div>
+  </section>
+</main>
+
+{{> footer}}
+</body>
+</html>
