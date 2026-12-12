@@ -1505,11 +1505,16 @@ Function un.onInit
 FunctionEnd
 
 Function un.EnsureNotRunning
+  ; 실행 중인지는 exe를 '쓰기'로 열어 본다(실행 중이면 열리지 않음). 지우지 않는다:
+  ; 바로 뒤에서 이 exe로 탐색기 메뉴 등록을 지워야 한다(예전에는 여기서 exe를 지워 메뉴가 남았다).
   IfFileExists "$INSTDIR\${EXE}" 0 done
   retry:
     ClearErrors
-    Delete "$INSTDIR\${EXE}"
-    IfErrors 0 done
+    FileOpen $0 "$INSTDIR\${EXE}" a
+    IfErrors locked
+    FileClose $0
+    Goto done
+    locked:
     IfSilent give_up
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$L_Running" IDRETRY retry
     Quit
@@ -1517,6 +1522,41 @@ Function un.EnsureNotRunning
       Abort
   done:
 FunctionEnd
+
+!macro ZipsaUnregExt EXT
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\Zipsa.Extract"
+  DeleteRegValue HKCU "Software\Classes\${EXT}\OpenWithProgids" "Zipsa.Archive"
+  DeleteRegKey /ifempty HKCU "Software\Classes\${EXT}\OpenWithProgids"
+!macroend
+
+; shell.py의 unregister()와 같은 것 (ARCHIVE_EXTS도 같게 둔다)
+!macro ZipsaUnregister
+  DeleteRegKey HKCU "Software\Classes\*\shell\Zipsa.Compress"
+  DeleteRegKey HKCU "Software\Classes\Directory\shell\Zipsa.Compress"
+  !insertmacro ZipsaUnregExt ".zip"
+  !insertmacro ZipsaUnregExt ".7z"
+  !insertmacro ZipsaUnregExt ".rar"
+  !insertmacro ZipsaUnregExt ".tar"
+  !insertmacro ZipsaUnregExt ".gz"
+  !insertmacro ZipsaUnregExt ".tgz"
+  !insertmacro ZipsaUnregExt ".xz"
+  !insertmacro ZipsaUnregExt ".txz"
+  !insertmacro ZipsaUnregExt ".bz2"
+  !insertmacro ZipsaUnregExt ".tbz2"
+  !insertmacro ZipsaUnregExt ".zst"
+  !insertmacro ZipsaUnregExt ".tzst"
+  !insertmacro ZipsaUnregExt ".iso"
+  !insertmacro ZipsaUnregExt ".cab"
+  !insertmacro ZipsaUnregExt ".lzh"
+  !insertmacro ZipsaUnregExt ".lha"
+  !insertmacro ZipsaUnregExt ".arj"
+  !insertmacro ZipsaUnregExt ".001"
+  DeleteRegKey HKCU "Software\Classes\Zipsa.Archive"
+  DeleteRegKey HKCU "Software\Classes\Applications\Zipsa.exe"
+  DeleteRegKey HKCU "Software\Zipsa\Capabilities"
+  DeleteRegKey /ifempty HKCU "Software\Zipsa"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "Zipsa"
+!macroend
 
 Section "Uninstall"
   SetDetailsPrint none
@@ -1530,6 +1570,8 @@ Section "Uninstall"
   Call un.EnsureNotRunning
   ; 탐색기 오른쪽 클릭 메뉴·연결 프로그램 등록을 지운다 (이 설치 폴더의 집사를 가리키는 것만)
   ExecWait '"$INSTDIR\${EXE}" --unregister-shell'
+  ; exe가 없거나 실패해도 남지 않게, 집사 이름이 붙은 키만 설치 프로그램이 한 번 더 지운다
+  !insertmacro ZipsaUnregister
   Delete "$SMPROGRAMS\${APP}.lnk"
   Delete "$DESKTOP\${APP}.lnk"
   RMDir /r "$INSTDIR\_internal"

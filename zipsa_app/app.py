@@ -21,6 +21,32 @@ SERVER = "Zipsa-" + (os.environ.get("USERNAME") or os.environ.get("USER") or "us
 BATCH_VERBS = ("--compress-zip", "--compress-7z", "--compress-dialog")
 
 
+_PRIMARY_MUTEX = None
+
+
+def become_primary() -> bool:
+    """이 프로세스가 '먼저 켜진 집사'가 되면 True. Windows 이름 있는 뮤텍스로 동시에 켜질 때의 경쟁을 막는다.
+    (뮤텍스는 프로세스가 끝날 때 저절로 풀린다)"""
+    global _PRIMARY_MUTEX
+    if sys.platform != "win32":
+        return True
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.CreateMutexW.restype = ctypes.c_void_p
+        h = k.CreateMutexW(None, False, "Local\\Zipsa.Primary")
+        already = k.GetLastError() == 183           # ERROR_ALREADY_EXISTS
+        if not h:
+            return True
+        if already:
+            k.CloseHandle(ctypes.c_void_p(h))
+            return False
+        _PRIMARY_MUTEX = h
+        return True
+    except Exception:
+        return True
+
+
 def send_to_running(argv: list[str]) -> bool:
     """이미 켜진 집사가 있으면 명령을 넘기고 True."""
     s = QLocalSocket()
@@ -45,7 +71,7 @@ class ZipsaApp(QObject):
         self._batch: dict[str, list[str]] = {}
         self._batch_timer = QTimer(self)
         self._batch_timer.setSingleShot(True)
-        self._batch_timer.setInterval(600)
+        self._batch_timer.setInterval(900)   # 파일 여럿을 고르면 거의 동시에 들어온다
         self._batch_timer.timeout.connect(self._run_batch)
         self._quit_timer = QTimer(self)
         self._quit_timer.setSingleShot(True)
@@ -416,10 +442,24 @@ def run_gui(argv: list[str]) -> int:
     qapp.setApplicationVersion(__version__)
     if send_to_running(argv):
         return 0
+    if not become_primary():
+        # 다른 집사가 막 켜지는 중(탐색기에서 파일 여럿을 골라 우클릭하면 파일마다 동시에 켜진다):
+        # 그 집사가 받을 준비가 될 때까지 기다렸다가 넘긴다. 끝내 안 되면 직접 처리한다.
+        import time
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if send_to_running(argv):
+                return 0
+            time.sleep(0.1)
     from .ui import theme
     theme.apply(qapp)
     qapp.setWindowIcon(app_icon())
     qapp.setQuitOnLastWindowClosed(False)
+    try:
+        from . import shell
+        shell.sync_install_record()   # '설치된 앱' 목록의 버전을 실제 버전에 맞춤
+    except Exception:
+        pass
     clean_open_temps()     # 하루 지난 열어 보기용 임시 폴더 정리(지금 열린 파일은 건드리지 않음)
     app = ZipsaApp(qapp)
     app.handle(argv)

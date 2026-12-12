@@ -341,6 +341,30 @@ def test_qa_regressions():
             and not engine._safe_arcname("/a")
 
 
+def test_installer_unregister_matches_shell():
+    """제거 프로그램(zipsa.nsi)이 지우는 확장자와 앱(shell.py)이 등록하는 확장자가 같아야 메뉴가 남지 않는다.
+    제거 프로그램은 실행 중 확인 때 exe를 지우면 안 된다(그 exe로 --unregister-shell을 부른다)."""
+    import re
+    from zipsa_app import shell
+    nsi = (Path(__file__).resolve().parents[1] / "packaging" / "installer" / "zipsa.nsi").read_text("utf-8")
+    exts = set(re.findall(r'!insertmacro ZipsaUnregExt "(\.[^"]+)"', nsi))
+    assert exts == set(shell.ARCHIVE_EXTS), (set(shell.ARCHIVE_EXTS) ^ exts)
+    body = nsi.split("Function un.EnsureNotRunning", 1)[1].split("FunctionEnd", 1)[0]
+    assert "Delete " not in body, "un.EnsureNotRunning must not delete the exe"
+    sec = nsi.split('Section "Uninstall"', 1)[1]
+    assert sec.index("--unregister-shell") < sec.index('Delete "$INSTDIR\\${EXE}"')
+
+
+def test_single_instance_lock():
+    from zipsa_app import app
+    if sys.platform == "win32":
+        assert app.become_primary() is True
+        r = subprocess.run([sys.executable, "-c", "from zipsa_app import app; print(app.become_primary())"],
+                           cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        assert r.stdout.strip() == "False", r.stdout + r.stderr
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):

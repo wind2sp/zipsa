@@ -117,7 +117,39 @@ def register() -> None:
         _set(H, rf"{BASE}\Applications\Zipsa.exe\SupportedTypes", {ext: ""})
         _set(H, CAPS + r"\FileAssociations", {ext: PROGID})
     _set(H, r"Software\RegisteredApplications", {"Zipsa": CAPS})
+    sync_install_record()
     _notify()
+
+
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Zipsa"
+
+
+def sync_install_record() -> bool:
+    """설치판이면 '설치된 앱' 목록의 버전(DisplayVersion)을 지금 실행 중인 버전에 맞춘다.
+    (0.1.0에서 앱 안 업데이트로 0.1.1을 깔았을 때 목록에 0.1.0이 남은 일이 있어, 앱이 시작할 때 한 번 더 맞춘다.)
+    고쳤으면 True."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return False
+    import os
+    import winreg
+    from . import __version__
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0,
+                            winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as k:
+            loc = winreg.QueryValueEx(k, "InstallLocation")[0]
+            here = os.path.dirname(sys.executable)
+            if os.path.normcase(os.path.abspath(loc)) != os.path.normcase(os.path.abspath(here)):
+                return False                          # 포터블판이나 다른 폴더의 집사
+            try:
+                cur = winreg.QueryValueEx(k, "DisplayVersion")[0]
+            except OSError:
+                cur = ""
+            if cur == __version__:
+                return False
+            winreg.SetValueEx(k, "DisplayVersion", 0, winreg.REG_SZ, __version__)
+            return True
+    except OSError:
+        return False
 
 
 def unregister() -> None:
