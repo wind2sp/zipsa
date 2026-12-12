@@ -81,4 +81,4 @@ Releases; it can be turned off in the settings menu. Privacy policy: https://git
 **System changes:** per-user (HKCU) right-click menu and file associations, registered at install and removed by the uninstaller.
 No administrator rights are needed.
 
-**Current release:** v0.1.0 (unsigned) — https://github.com/wind2sp/zipsa/releases/tag/v0.1.0
+**Current release:** v0.1.1 (unsigned) — https://github.com/wind2sp/zipsa/releases/tag/v0.1.1

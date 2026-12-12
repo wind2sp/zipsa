@@ -1,0 +1,4 @@
+{"ko": ["솔리드 RAR·나눠진 RAR·비밀번호 건 RAR(RAR5)을 열 수 있어요.", "영어 등 한국어가 아닌 Windows에서도 RAR·ISO 속 한글 이름이 바르게 보여요.", "옛 방식 TAR의 한글 이름 복구, 망가진 tar.gz를 검사에서 찾아내요.", "파일이 많을 때 압축·풀기가 훨씬 빨라졌어요(파일 2만 개 풀기 약 4배)."],
+ "en": ["Opens solid, split and password-protected RAR archives (RAR5).", "Korean names inside RAR and ISO now show correctly on non-Korean Windows.", "Fixes Korean names in old-style TAR files; verify now finds damage inside tar.gz.", "Much faster compressing and extracting with many files (about 4x for 20,000 files)."],
+ "ja": ["ソリッド・分割・パスワード付きの RAR（RAR5）を開けるようになりました。", "日本語以外の Windows でも RAR・ISO 内の名前が正しく表示されます。", "古い形式の TAR の文字化けを修復し、tar.gz の破損を検査で見つけます。", "ファイルが多いときの圧縮・展開が大幅に速くなりました（2万ファイルで約4倍）。"],
+ "zh": ["可以打开固实、分卷和带密码的 RAR（RAR5）。", "在非中文/韩文 Windows 上，RAR、ISO 内的文件名也能正确显示。", "修复旧式 TAR 的乱码文件名，校验可以发现 tar.gz 内部损坏。", "文件很多时压缩和解压明显更快（2 万个文件约快 4 倍）。"]}
