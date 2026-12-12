@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import tempfile
 import unicodedata
@@ -163,6 +164,33 @@ def test_estimate_and_libarchive():
             r.extract(pairs)
             r.close()
             assert (d / "la" / "자료" / "보고서.txt").is_file()
+        if engine.ArchiveintReader.available():      # 내장 DLL: 시스템 언어와 상관없이 한글 이름
+            for fmt, method in (("zip", "deflate"), ("7z", "lzma2"), ("tar.xz", "")):
+                arc = engine.create([src], d / f"ai.{fmt}", engine.CreateOptions(fmt, method or "deflate", 6))[0]
+                r = engine.ArchiveintReader(arc)
+                assert any(e.name == "자료/보고서.txt" for e in r.entries), (fmt, [e.name for e in r.entries])
+                e = next(e for e in r.entries if e.name == "자료/보고서.txt")
+                with r.open_entry(e) as f:
+                    first = f.read()
+                assert first == (src / "보고서.txt").read_bytes(), fmt
+                out_dir = d / f"ai-{fmt.replace('.', '-')}"
+                _, pairs = engine.plan_extract(r, out_dir, mode="here")
+                r.extract(pairs)
+                assert (out_dir / "자료" / "보고서.txt").read_bytes() == first, fmt
+            assert isinstance(engine.libarchive_reader(outs[0]), engine.ArchiveintReader)
+            # 이름을 바이트로만 적는 형식(ISO Rock Ridge): 한국어 Windows에서 만든 CP949 이름을 판별해야 한다
+            iso_src = d / "iso"
+            (iso_src / "자료").mkdir(parents=True)
+            (iso_src / "자료" / "한글 문서.txt").write_bytes(b"iso")
+            iso = d / "t.iso"
+            mk = subprocess.run([engine.bsdtar(), "--format", "iso9660", "-cf", str(iso), "자료"], cwd=iso_src,
+                                capture_output=True)
+            if mk.returncode == 0 and _acp_has_hangul():
+                r = engine.open_archive(iso)
+                assert isinstance(r, engine.ArchiveintReader)
+                assert "자료/한글 문서.txt" in [e.name for e in r.entries], [e.name for e in r.entries]
+                e = next(e for e in r.entries if e.name == "자료/한글 문서.txt")
+                assert r.read_bytes(e) == b"iso"
         import gzip
         g = d / "notes.txt.gz"
         g.write_bytes(gzip.compress(b"hello"))

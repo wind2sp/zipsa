@@ -180,6 +180,7 @@
   "err.permission": "파일에 쓸 권한이 없어요. 다른 프로그램이 쓰고 있거나 보호된 폴더일 수 있어요.\n{path}",
   "err.disk_full": "디스크 공간이 부족해요.",
   "err.generic": "작업을 끝내지 못했어요.\n{msg}",
+  "err.rar_solid": "이 RAR 파일은 '솔리드' 방식으로 압축돼 있어 아직 열 수 없어요. WinRAR이나 7-Zip으로 풀어 주세요.",
 
   "shell.compress_menu": "집사로 압축",
   "shell.quick_zip": "ZIP으로 바로 압축",

@@ -180,6 +180,7 @@
   "err.permission": "没有写入文件的权限。文件可能正被其他程序使用，或文件夹受保护。\n{path}",
   "err.disk_full": "磁盘已满。",
   "err.generic": "无法完成操作。\n{msg}",
+  "err.rar_solid": "此 RAR 文件使用了固实压缩，暂时无法打开。请使用 WinRAR 或 7-Zip 解压。",
 
   "shell.compress_menu": "用Zipsa压缩",
   "shell.quick_zip": "立即压缩为ZIP",

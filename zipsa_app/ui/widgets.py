@@ -52,6 +52,8 @@ def error_text(ex: BaseException) -> str:
         return tr("err.password_required")
     if isinstance(ex, PermissionError):
         return tr("err.permission", path=getattr(ex, "filename", "") or "")
+    if isinstance(ex, engine.ArchiveError) and "solid" in str(ex).lower() and "rar" in str(ex).lower():
+        return tr("err.rar_solid")        # Windows 내장 libarchive는 솔리드 RAR4를 못 읽는다
     if isinstance(ex, OSError) and getattr(ex, "errno", 0) == 28:
         return tr("err.disk_full")
     return tr("err.generic", msg=str(ex) or type(ex).__name__)

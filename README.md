@@ -54,7 +54,7 @@ and risky files are flagged before you extract them.
 | RAR, ISO, CAB, LZH, ARJ, CPIO and more (via Windows' built-in libarchive) | | ✓ |
 | Split volumes (`.001`, `.zip.001`) | ✓ | ✓ |
 
-Password-protected RAR files are not supported yet.
+Password-protected RAR files and solid RAR4 archives are not supported yet (Windows' built-in libarchive cannot read them).
 
 ## Everyday use
 

@@ -180,6 +180,7 @@
   "err.permission": "No permission to write the file. Another program may be using it, or the folder is protected.\n{path}",
   "err.disk_full": "The disk is full.",
   "err.generic": "The task could not be finished.\n{msg}",
+  "err.rar_solid": "This RAR file uses solid compression, which Zipsa can't open yet. Please extract it with WinRAR or 7-Zip.",
 
   "shell.compress_menu": "Compress with Zipsa",
   "shell.quick_zip": "Compress to ZIP now",

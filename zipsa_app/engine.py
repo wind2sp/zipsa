@@ -187,7 +187,7 @@ def open_archive(path: str | Path, password: str | None = None) -> "Reader":
             if kind == "compressed":
                 return SingleReader(path)
             raise
-    return LibarchiveReader(path)
+    return libarchive_reader(path, password)
 
 
 # ---------------------------------------------------------------- 읽기 공통
@@ -716,6 +716,246 @@ class LibarchiveReader(Reader):
         if self._staged:
             shutil.rmtree(self._staged, ignore_errors=True)
             self._staged = None
+
+
+# ---------------------------------------------------------------- 그 밖 (Windows 내장 libarchive DLL 직접 호출)
+class _LA:
+    r"""C:\Windows\System32\archiveint.dll (Windows 11에 들어 있는 libarchive)을 ctypes로 부른다.
+    이름을 UTF-16(archive_entry_pathname_w)으로 받으므로 시스템 언어와 상관없이 한글·일본어 이름이 그대로 나온다.
+    (tar.exe는 이름을 시스템 코드 페이지로 바꿔 출력해서 영문 Windows에선 한글 이름을 읽지 못한다)"""
+    OK, EOF, WARN = 0, 1, -20
+    IFMT, IFREG, IFDIR = 0o170000, 0o100000, 0o040000
+    _lib = None
+    _tried = False
+
+    @classmethod
+    def lib(cls):
+        if cls._tried:
+            return cls._lib
+        cls._tried = True
+        if sys.platform != "win32":
+            return None
+        import ctypes
+        from ctypes import c_void_p, c_int, c_char_p, c_wchar_p, c_size_t, c_int64, c_uint, POINTER
+        try:
+            d = ctypes.WinDLL(str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "archiveint.dll"))
+            sig = {
+                "archive_read_new": (c_void_p, []),
+                "archive_read_support_filter_all": (c_int, [c_void_p]),
+                "archive_read_support_format_all": (c_int, [c_void_p]),
+                "archive_read_add_passphrase": (c_int, [c_void_p, c_char_p]),
+                "archive_read_open_filename_w": (c_int, [c_void_p, c_wchar_p, c_size_t]),
+                "archive_read_next_header": (c_int, [c_void_p, POINTER(c_void_p)]),
+                "archive_read_data": (ctypes.c_ssize_t, [c_void_p, c_void_p, c_size_t]),
+                "archive_read_data_skip": (c_int, [c_void_p]),
+                "archive_read_free": (c_int, [c_void_p]),
+                "archive_error_string": (c_char_p, [c_void_p]),
+                "archive_entry_pathname_w": (c_wchar_p, [c_void_p]),
+                "archive_entry_pathname": (c_char_p, [c_void_p]),
+                "archive_entry_size": (c_int64, [c_void_p]),
+                "archive_entry_size_is_set": (c_int, [c_void_p]),
+                "archive_entry_filetype": (c_uint, [c_void_p]),
+                "archive_entry_mtime": (c_int64, [c_void_p]),
+                "archive_entry_is_encrypted": (c_int, [c_void_p]),
+            }
+            for name, (res, args) in sig.items():
+                f = getattr(d, name)
+                f.restype, f.argtypes = res, args
+            cls._lib = d
+        except (OSError, AttributeError):
+            cls._lib = None
+        return cls._lib
+
+
+class _LAHandle:
+    """libarchive 읽기 핸들 하나(처음부터 차례로만 읽을 수 있다)."""
+
+    def __init__(self, path: Path, password: str | None):
+        import ctypes
+        self.L = _LA.lib()
+        self.a = self.L.archive_read_new()
+        self.L.archive_read_support_filter_all(self.a)
+        self.L.archive_read_support_format_all(self.a)
+        if password:
+            self.L.archive_read_add_passphrase(self.a, password.encode("utf-8"))
+        if self.L.archive_read_open_filename_w(self.a, str(path), 1 << 16) != _LA.OK:
+            err = self.error()
+            self.close()
+            raise ArchiveError(err or "unsupported archive")
+        self._e = ctypes.c_void_p()
+
+    def error(self) -> str:
+        if not self.a:
+            return ""
+        b = self.L.archive_error_string(self.a)
+        return b.decode("utf-8", "replace") if b else ""
+
+    def next(self):
+        """다음 항목: (이름, 원래 바이트 이름, 크기, 폴더인지, 수정 시각, 암호화) 또는 None."""
+        import ctypes
+        r = self.L.archive_read_next_header(self.a, ctypes.byref(self._e))
+        if r == _LA.EOF:
+            return None
+        if r < _LA.WARN:
+            err = self.error()
+            if "passphrase" in err.lower() or "encrypt" in err.lower():
+                raise PasswordRequired()
+            raise ArchiveError(err or "broken archive")
+        e = self._e
+        name = self.L.archive_entry_pathname_w(e)
+        raw = self.L.archive_entry_pathname(e)
+        if raw is not None and not raw.isascii() and (name is None or name == raw.decode("latin-1")):
+            # 형식이 이름을 바이트로만 적어 둔 경우(ISO Rock Ridge·cpio·옛 LZH 등): libarchive는 그 바이트를
+            # 글자 하나씩 그대로 옮기므로(ÀÚ·á) 집사가 UTF-8·CP949·Shift_JIS·GBK를 직접 판별한다.
+            name, _ = names.decode_bytes(raw)
+        else:
+            raw = None                          # RAR·Joliet처럼 진짜 유니코드 이름 → 그대로 쓴다
+            if name is None:
+                name = ""
+        ft = self.L.archive_entry_filetype(e) & _LA.IFMT
+        size = self.L.archive_entry_size(e) if self.L.archive_entry_size_is_set(e) else -1
+        return (name, raw, size, ft == _LA.IFDIR, ft, float(self.L.archive_entry_mtime(e)) or None,
+                bool(self.L.archive_entry_is_encrypted(e)))
+
+    def read(self, n: int) -> bytes:
+        import ctypes
+        buf = ctypes.create_string_buffer(n)
+        got = self.L.archive_read_data(self.a, buf, n)
+        if got < 0:
+            err = self.error()
+            if "passphrase" in err.lower() or "decrypt" in err.lower() or "encrypt" in err.lower():
+                raise WrongPassword()
+            raise ArchiveError(err or "read failed")
+        return buf.raw[:got]
+
+    def close(self):
+        if self.a:
+            self.L.archive_read_free(self.a)
+            self.a = None
+
+
+class _LAStream(io.RawIOBase):
+    """항목 하나의 내용을 읽는 스트림(미리 보기·두 번 눌러 열기용)."""
+
+    def __init__(self, h: _LAHandle):
+        self.h = h
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        data = self.h.read(min(len(b), CHUNK))
+        b[:len(data)] = data
+        return len(data)
+
+    def close(self):
+        if not self.closed:
+            self.h.close()
+        super().close()
+
+
+class ArchiveintReader(Reader):
+    """RAR·ISO·CAB·LZH 등 — Windows 내장 libarchive(archiveint.dll)로 읽는다."""
+    kind = "libarchive"
+
+    @staticmethod
+    def available() -> bool:
+        return _LA.lib() is not None
+
+    def __init__(self, path: Path, password: str | None = None):
+        super().__init__(path)
+        if volume_parts(path):
+            raise ArchiveError("split archives of this format are not supported")
+        self.password = password
+        self.archive_size = path.stat().st_size
+        h = _LAHandle(path, password)
+        try:
+            i = 0
+            while (it := h.next()) is not None:
+                name, raw, size, is_dir, ft, mtime, enc = it
+                if name.strip("/") in ("", ".", ".."):
+                    pass
+                elif is_dir or ft == _LA.IFREG:          # 링크·장치 파일은 풀지 않는다
+                    nm = names.nfc(name).replace("\\", "/")
+                    encoding = names.decode_bytes(raw)[1] if raw is not None else "utf-8"
+                    self.entries.append(Entry(nm.rstrip("/"), size if not is_dir else 0, 0, is_dir, mtime,
+                                              enc, name, encoding, i))
+                i += 1
+        finally:
+            h.close()
+        tot = sum(max(e.size, 0) for e in self.entries) or 1
+        for e in self.entries:
+            e.csize = int(self.archive_size * max(e.size, 0) / tot)
+
+    def _seek(self, index: int) -> _LAHandle:
+        h = _LAHandle(self.path, self.password)
+        i = 0
+        while (it := h.next()) is not None:
+            if i == index:
+                return h
+            i += 1
+        h.close()
+        raise ArchiveError("entry not found")
+
+    def open_entry(self, e: Entry):
+        return io.BufferedReader(_LAStream(self._seek(e.ref)), CHUNK)
+
+    def extract(self, pairs, progress=None, cancel=None, conflict="rename"):
+        """한 번 훑으면서 고른 항목만 쓴다."""
+        want = {e.ref: (e, t) for e, t in pairs}
+        total = sum(max(e.size, 0) for e, _ in pairs if not e.is_dir)
+        done = 0
+        written = []
+        if not want:
+            return written
+        h = _LAHandle(self.path, self.password)
+        try:
+            i = 0
+            while want and (it := h.next()) is not None:
+                if cancel and cancel():
+                    raise Cancelled()
+                hit = want.pop(i, None)
+                i += 1
+                if hit is None:
+                    continue
+                e, target = hit
+                if e.is_dir:
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                t = _resolve_conflict(target, conflict)
+                if t is None:
+                    done += max(e.size, 0)
+                    continue
+                t.parent.mkdir(parents=True, exist_ok=True)
+                tmp = t.with_name(t.name + ".zipsa-part")
+                try:
+                    with open(tmp, "wb") as out:
+                        while True:
+                            if cancel and cancel():
+                                raise Cancelled()
+                            b = h.read(CHUNK)
+                            if not b:
+                                break
+                            out.write(b)
+                            done += len(b)
+                            if progress:
+                                progress(done, total, e.name)
+                    os.replace(tmp, t)
+                except BaseException:
+                    tmp.unlink(missing_ok=True)
+                    raise
+                _set_mtime(t, e.mtime)
+                written.append(t)
+        finally:
+            h.close()
+        return written
+
+
+def libarchive_reader(path: Path, password: str | None = None) -> Reader:
+    """내장 DLL이 있으면(Windows 11) 그것으로, 없으면 tar.exe로."""
+    if ArchiveintReader.available():
+        return ArchiveintReader(path, password)
+    return LibarchiveReader(path)
 
 
 # ---------------------------------------------------------------- 풀기 계획

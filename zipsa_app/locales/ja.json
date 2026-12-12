@@ -180,6 +180,7 @@
   "err.permission": "ファイルを書き込む権限がありません。ほかのプログラムが使用中か、保護されたフォルダーの可能性があります。\n{path}",
   "err.disk_full": "ディスクの空き容量がありません。",
   "err.generic": "処理を完了できませんでした。\n{msg}",
+  "err.rar_solid": "この RAR ファイルはソリッド圧縮のため、まだ開けません。WinRAR または 7-Zip で展開してください。",
 
   "shell.compress_menu": "Zipsaで圧縮",
   "shell.quick_zip": "ZIPにすぐ圧縮",
