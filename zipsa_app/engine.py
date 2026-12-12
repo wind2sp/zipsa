@@ -189,6 +189,11 @@ def open_archive(path: str | Path, password: str | None = None) -> "Reader":
                 return SingleReader(path)
             raise
     if kind == "rar" and rar_helper():
+        m = re.match(r"(?i)^(.*)\.part(\d+)\.rar$", path.name)
+        if m and int(m.group(2)) > 1:   # part2.rar를 열어도 첫 조각부터 읽는다
+            first = path.with_name(f"{m.group(1)}.part{1:0{len(m.group(2))}d}.rar")
+            if first.is_file():
+                path = first
         return RarReader(path, password)
     return libarchive_reader(path, password)
 
@@ -1022,6 +1027,30 @@ class RarReader(Reader):
             raise self._error(r.returncode, r.stderr.decode("utf-8", "replace").strip())
         return r.stdout.decode("utf-8", "replace")
 
+    def test(self, progress=None, cancel=None) -> list[str]:
+        """모든 항목을 한 번에 끝까지 풀어 체크섬을 본다(솔리드도 처음부터 한 번만). 문제 목록(비면 정상)."""
+        total = self.total_size
+        p = subprocess.Popen([self.helper, "test", str(self.path)], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
+        p.stdin.write((self.password or "").encode("utf-8"))
+        p.stdin.close()
+        for line in p.stdout:
+            if cancel and cancel():
+                p.kill()
+                p.wait()
+                raise Cancelled()
+            kind, _, val = line.decode("ascii", "replace").strip().partition(" ")
+            if kind == "p" and progress:
+                progress(min(int(val), total or int(val)), total, "")
+        err = p.stderr.read().decode("utf-8", "replace").strip()
+        code = p.wait()
+        if code == 0:
+            return []
+        ex = self._error(code, err)
+        if isinstance(ex, (WrongPassword, PasswordRequired)):
+            raise ex
+        return [str(ex)]
+
     def check_password(self) -> bool:
         """암호 걸린 항목 중 가장 작은 것을 끝까지 풀어 본다(체크섬이 맞아야 맞는 비밀번호)."""
         enc = [e for e in self.entries if e.encrypted and not e.is_dir]
@@ -1609,7 +1638,7 @@ def verify(outs: list[Path], password: str | None = None, progress: Progress | N
     for o in firsts:
         try:
             with open_archive(o, password or None) as r:
-                if isinstance(r, ZipReader):
+                if isinstance(r, (ZipReader, RarReader)):
                     bad += r.test(progress, cancel)
                 elif isinstance(r, SevenZipReader):
                     r._reopen()
@@ -1632,8 +1661,8 @@ def verify(outs: list[Path], password: str | None = None, progress: Progress | N
                                 done += len(b)
                                 if progress:
                                     progress(done, total, e.name)
-        except Cancelled:
-            raise
+        except (Cancelled, PasswordRequired, WrongPassword):
+            raise                        # 비밀번호 문제는 부르는 쪽이 묻거나 알린다
         except Exception as ex:          # 열리지 않으면 그 압축 파일 전체가 문제
             bad.append(f"{o.name}: {ex}")
     return bad

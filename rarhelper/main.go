@@ -4,6 +4,7 @@
 //	zipsa-rar list    <archive>             항목을 한 줄에 하나씩 JSON으로
 //	zipsa-rar extract <archive> <job.json>   job: [{"i":번호,"path":"써 넣을 절대 경로"}...] (경로는 집사가 안전하게 정한 것)
 //	zipsa-rar cat     <archive> <번호>        항목 내용을 표준 출력으로
+//	zipsa-rar test    <archive>             모든 항목을 끝까지 풀어 체크섬 확인 (진행: "p <바이트>")
 //
 // 비밀번호는 표준 입력으로 받는다(명령줄·파일에 남기지 않음). 비어 있으면 비밀번호 없음.
 // 종료 코드: 0 성공 · 1 그 밖 오류 · 2 비밀번호 필요 · 3 비밀번호 틀림 · 4 파일 손상(체크섬)
@@ -198,6 +199,46 @@ func cat(name, index, pass string) {
 	}
 }
 
+func test(name, pass string) {
+	r := open(name, pass)
+	defer r.Close()
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+	var done int64
+	last := time.Now()
+	buf := make([]byte, 1<<20)
+	for {
+		h, err := r.Next()
+		if err == io.EOF {
+			fmt.Fprintf(out, "p %d\n", done)
+			return
+		}
+		if err != nil {
+			out.Flush()
+			fail(err)
+		}
+		if h.IsDir {
+			continue
+		}
+		for {
+			n, rerr := r.Read(buf)
+			done += int64(n)
+			if time.Since(last) > 150*time.Millisecond {
+				fmt.Fprintf(out, "p %d\n", done)
+				out.Flush()
+				last = time.Now()
+			}
+			if rerr == io.EOF {
+				break
+			}
+			if rerr != nil {
+				out.Flush()
+				fail(fmt.Errorf("%s: %w", h.Name, rerr))
+			}
+		}
+	}
+}
+
 func main() {
 	if len(os.Args) < 3 {
 		fmt.Fprintln(os.Stderr, "usage: zipsa-rar list|extract|cat <archive> [job.json|index]")
@@ -212,6 +253,8 @@ func main() {
 			fail(errors.New("missing job file"))
 		}
 		extract(os.Args[2], os.Args[3], pass)
+	case "test":
+		test(os.Args[2], pass)
 	case "cat":
 		if len(os.Args) < 4 {
 			fail(errors.New("missing index"))

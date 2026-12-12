@@ -236,6 +236,43 @@ def test_rar_helper():
         assert not list((d / "out2").rglob("*.zipsa-part"))
 
 
+def test_rar_passwords():
+    """WinRAR 7로 만든 암호 RAR5(tests/data): 내용 암호·이름 암호·한글 비밀번호·나눠진 RAR(part2부터 열기)."""
+    if not engine.rar_helper():
+        print("  zipsa-rar helper not built — skipped")
+        return
+    data = Path(__file__).parent / "data"
+    big = "집사 RAR 시험 " * 4000
+    for name, pw in (("pw_data.rar", "abc123"), ("pw_head.rar", "abc123"),
+                     ("pw_korean.rar", "집사테스트1!"), ("pw_split.part2.rar", "abc123")):
+        p = data / name
+        try:                                     # 비밀번호 없이: 이름 암호는 바로 묻고, 내용 암호는 목록은 보인다
+            r = engine.open_archive(p)
+            assert r.needs_password and name != "pw_head.rar", name
+        except engine.PasswordRequired:
+            assert name == "pw_head.rar", name
+        try:                                     # 틀린 비밀번호
+            r = engine.open_archive(p, "wrong")
+            assert not r.check_password(), name
+        except engine.WrongPassword:
+            pass
+        r = engine.open_archive(p, pw)           # 맞는 비밀번호
+        assert r.check_password() and r.test() == [], name
+        files = sorted(e.name for e in r.entries if not e.is_dir)
+        assert files == sorted(["자료/한글.txt", "자료/큰파일.txt", "자료/하위/日本語.txt"]), (name, files)
+        with tempfile.TemporaryDirectory() as d:
+            _, pairs = engine.plan_extract(r, Path(d), mode="here")
+            r.extract(pairs)
+            assert (Path(d) / "자료" / "한글.txt").read_text("utf-8") == "안녕 집사", name
+            assert (Path(d) / "자료" / "하위" / "日本語.txt").read_text("utf-8") == "こんにちは", name
+            assert (Path(d) / "자료" / "큰파일.txt").read_text("utf-8") == big, name
+        try:
+            engine.verify([p], "wrong")
+            raise AssertionError("verify accepted a wrong password: " + name)
+        except (engine.WrongPassword, engine.PasswordRequired):
+            pass
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):
