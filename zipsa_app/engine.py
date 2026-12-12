@@ -176,6 +176,8 @@ def open_archive(path: str | Path, password: str | None = None) -> "Reader":
     path = Path(path)
     if not path.is_file():
         raise ArchiveError(f"not found: {path}")
+    if path.stat().st_size == 0:
+        raise ArchiveError("the file is empty (0 bytes)")
     kind = sniff(path)
     if kind == "zip":
         return ZipReader(path, password)
@@ -239,20 +241,21 @@ class Reader:
         total = sum(max(e.size, 0) for e, _ in pairs if not e.is_dir)
         done = 0
         written = []
+        plan = _TargetPlan(pairs, conflict)
         for e, target in pairs:
             if cancel and cancel():
                 raise Cancelled()
             if e.is_dir:
-                target.mkdir(parents=True, exist_ok=True)
+                plan.ensure_dir(target)
                 continue
-            target = _resolve_conflict(target, conflict)
-            if target is None:
+            final, replace = plan.claim(target)
+            if final is None:
                 done += max(e.size, 0)
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            tmp = target.with_name(target.name + ".zipsa-part")
+            # 새 파일은 바로 쓰고(실패하면 지움), 이미 있는 파일을 덮어쓸 때만 임시 파일 → 바꿔치기
+            out_path = final.with_name(final.name + ".zipsa-part") if replace else final
             try:
-                with self.open_entry(e) as src, open(tmp, "wb") as out:
+                with self.open_entry(e) as src, open(out_path, "wb") as out:
                     while True:
                         if cancel and cancel():
                             raise Cancelled()
@@ -263,12 +266,15 @@ class Reader:
                         done += len(b)
                         if progress:
                             progress(done, total, e.name)
-                os.replace(tmp, target)
-            except BaseException:
-                tmp.unlink(missing_ok=True)
+                if replace:
+                    os.replace(out_path, final)
+            except BaseException as ex:
+                out_path.unlink(missing_ok=True)
+                if isinstance(ex, (EOFError, zlib.error, lzma.LZMAError, tarfile.TarError)):
+                    raise ArchiveError(f"damaged archive: {e.name}: {ex}") from ex
                 raise
-            _set_mtime(target, e.mtime)
-            written.append(target)
+            _set_mtime(final, e.mtime)
+            written.append(final)
         return written
 
     def close(self):
@@ -279,6 +285,45 @@ class Reader:
 
     def __exit__(self, *a):
         self.close()
+
+
+class _TargetPlan:
+    """풀 곳 정하기를 빠르게: 만든 폴더를 기억하고, 새로 만든 폴더 안이면 디스크에 매번 묻지 않는다.
+    (Windows에서 파일마다 exists·mkdir를 부르면 파일 2만 개에 수십 초가 걸린다)"""
+
+    def __init__(self, pairs, conflict: str):
+        self.conflict = conflict
+        self.dirs: set[str] = set()
+        self.seen: set[str] = set()
+        files = [str(t) for e, t in pairs if not e.is_dir]
+        try:
+            common = Path(os.path.commonpath(files)) if files else None
+        except ValueError:
+            common = None
+        self.fresh = common is not None and not common.exists()   # 아직 없는 폴더에 푼다 → 겹칠 것은 이번에 쓴 것뿐
+
+    def ensure_dir(self, d: Path):
+        k = os.path.normcase(str(d))
+        if k not in self.dirs:
+            d.mkdir(parents=True, exist_ok=True)
+            p = d
+            while os.path.normcase(str(p)) not in self.dirs and p != p.parent:
+                self.dirs.add(os.path.normcase(str(p)))
+                p = p.parent
+
+    def claim(self, target: Path) -> tuple[Path | None, bool]:
+        """(쓸 경로 또는 None=건너뜀, 이미 있는 파일을 바꿔치기하는지)."""
+        self.ensure_dir(target.parent)
+        k = os.path.normcase(str(target))
+        if self.fresh and k not in self.seen:
+            final, replace = target, False
+        else:
+            existed = target.exists()
+            final = _resolve_conflict(target, self.conflict)
+            replace = existed and final == target
+        if final is not None:
+            self.seen.add(os.path.normcase(str(final)))
+        return final, replace
 
 
 def _resolve_conflict(target: Path, policy: str) -> Path | None:
@@ -571,6 +616,9 @@ class TarReader(Reader):
         try:
             self.tf = tarfile.open(fileobj=self._f, mode="r:*")
             members = self.tf.getmembers()
+        except (EOFError, zlib.error, lzma.LZMAError, OSError) as e:
+            self._f.close()
+            raise ArchiveError(f"damaged archive: {e}") from e
         except Exception:
             self._f.close()
             raise
@@ -578,12 +626,49 @@ class TarReader(Reader):
             if not (m.isfile() or m.isdir()):
                 continue                # 링크·장치 파일은 풀지 않는다
             raw = m.name
-            nm = names.nfc(raw)
+            enc = "utf-8"
+            if any("\udc80" <= c <= "\udcff" for c in raw):
+                # ustar·옛 GNU tar는 이름 인코딩을 적지 않는다: 한국어 Windows tar.exe는 CP949 바이트로 넣는다
+                nm, enc = names.decode_bytes(raw.encode("utf-8", "surrogateescape"))
+            else:
+                nm = raw
+            nm = names.nfc(nm)
             self.entries.append(Entry(nm.rstrip("/"), m.size if m.isfile() else 0, 0, m.isdir(), m.mtime,
-                                      False, raw, "utf-8", m))
+                                      False, raw, enc, m))
         tot = sum(e.size for e in self.entries) or 1
         for e in self.entries:
             e.csize = int(self.archive_size * e.size / tot)
+
+    def test(self, progress=None, cancel=None) -> list[str]:
+        """압축된 TAR(gz·bz2·xz·zst)는 압축 흐름을 끝까지 풀어 체크섬(CRC·xxHash)을 확인한다.
+        (항목만 읽으면 흐름 끝의 체크섬까지 가지 않아 중간 손상을 놓친다)"""
+        self._f.seek(0)
+        head = self._f.read(6)
+        self._f.seek(0)
+        opener = (gzip.open if head.startswith(b"\x1f\x8b") else bz2.open if head.startswith(b"BZh")
+                  else lzma.open if head.startswith(b"\xfd7zXZ") else
+                  (zstd.open if zstd and head.startswith(b"\x28\xb5\x2f\xfd") else None))
+        if opener is None:
+            return []                           # 압축 안 한 TAR: 머리글 체크섬은 열 때 확인했다
+        done = 0
+        try:
+            with opener(self._f, "rb") as z:
+                while True:
+                    if cancel and cancel():
+                        raise Cancelled()
+                    b = z.read(CHUNK)
+                    if not b:
+                        break
+                    done += len(b)
+                    if progress:
+                        progress(done, max(self.total_size, done), "")
+        except Cancelled:
+            raise
+        except Exception as e:                  # noqa: BLE001 — CRC 오류·잘림 등
+            return [f"{self.path.name}: {e}"]
+        finally:
+            self._f.seek(0)
+        return []
 
     def open_entry(self, e: Entry):
         f = self.tf.extractfile(e.ref)
@@ -920,6 +1005,7 @@ class ArchiveintReader(Reader):
         written = []
         if not want:
             return written
+        plan = _TargetPlan(pairs, conflict)
         h = _LAHandle(self.path, self.password)
         try:
             i = 0
@@ -932,14 +1018,13 @@ class ArchiveintReader(Reader):
                     continue
                 e, target = hit
                 if e.is_dir:
-                    target.mkdir(parents=True, exist_ok=True)
+                    plan.ensure_dir(target)
                     continue
-                t = _resolve_conflict(target, conflict)
+                t, replace = plan.claim(target)
                 if t is None:
                     done += max(e.size, 0)
                     continue
-                t.parent.mkdir(parents=True, exist_ok=True)
-                tmp = t.with_name(t.name + ".zipsa-part")
+                tmp = t.with_name(t.name + ".zipsa-part") if replace else t
                 try:
                     with open(tmp, "wb") as out:
                         while True:
@@ -952,7 +1037,8 @@ class ArchiveintReader(Reader):
                             done += len(b)
                             if progress:
                                 progress(done, total, e.name)
-                    os.replace(tmp, t)
+                    if replace:
+                        os.replace(tmp, t)
                 except BaseException:
                     tmp.unlink(missing_ok=True)
                     raise
@@ -1074,11 +1160,12 @@ class RarReader(Reader):
     def extract(self, pairs, progress=None, cancel=None, conflict="rename"):
         jobs, written = [], []
         total = sum(max(e.size, 0) for e, _ in pairs if not e.is_dir)
+        plan = _TargetPlan(pairs, conflict)
         for e, target in pairs:
             if e.is_dir:
-                target.mkdir(parents=True, exist_ok=True)
+                plan.ensure_dir(target)
                 continue
-            t = _resolve_conflict(target, conflict)
+            t, _ = plan.claim(target)          # 도우미가 임시 파일 → 바꿔치기로 쓴다
             if t is not None:
                 jobs.append((e, t))
         if not jobs:
@@ -1190,14 +1277,15 @@ def plan_extract(reader: Reader, dest_root: Path, mode: str = "smart", skip_junk
     else:
         base = names.unique_path(dest_root / archive_stem(reader.path))
     pairs = []
-    root = base.resolve()
+    root = os.path.normcase(os.path.abspath(base))
     for e in items:
-        parts = names.safe_parts(e.name)
+        parts = names.safe_parts(e.name)       # ..·드라이브·금지 문자는 여기서 이미 걸러진다
         if not parts:
             continue
         t = base.joinpath(*parts)
-        if root not in t.resolve().parents and t.resolve() != root:
-            continue                    # 폴더 밖으로 나가는 경로는 풀지 않는다
+        ap = os.path.normcase(os.path.abspath(t))
+        if ap != root and not ap.startswith(root.rstrip(os.sep) + os.sep):
+            continue                    # 폴더 밖으로 나가는 경로는 풀지 않는다(한 번 더 확인)
         pairs.append((e, t))
     return base, pairs
 
@@ -1235,37 +1323,62 @@ class SourceFile:
     arcname: str
     size: int
     is_dir: bool = False
+    mtime: float | None = None          # 폴더 목록에서 받은 값(파일마다 다시 묻지 않게)
+
+    def get_mtime(self) -> float:
+        if self.mtime is None:
+            try:
+                self.mtime = self.path.stat().st_mtime
+            except OSError:
+                self.mtime = time.time()
+        return self.mtime
 
 
 def collect(sources: Iterable[str | Path], skip_junk: bool = True) -> list[SourceFile]:
+    """압축할 파일 목록. os.scandir가 주는 크기·시각을 그대로 써서(Windows는 목록에 들어 있음)
+    파일마다 디스크에 다시 묻지 않는다."""
     out: list[SourceFile] = []
+
+    def walk(d: Path, base: Path):
+        try:
+            with os.scandir(d) as it:
+                ents = sorted(it, key=lambda x: x.name)
+        except OSError:
+            return
+        subdirs = []
+        for de in ents:
+            p = Path(de.path)
+            arc = names.nfc(p.relative_to(base).as_posix())
+            try:
+                if de.is_dir(follow_symlinks=False):
+                    if skip_junk and names.is_junk(arc + "/x"):
+                        continue
+                    subdirs.append((p, arc, de))
+                elif de.is_file():
+                    if skip_junk and names.is_junk(arc):
+                        continue
+                    st = de.stat()
+                    out.append(SourceFile(p, arc, st.st_size, False, st.st_mtime))
+            except OSError:
+                continue
+        for p, arc, de in subdirs:
+            try:
+                mt = de.stat().st_mtime
+            except OSError:
+                mt = None
+            out.append(SourceFile(p, arc, 0, True, mt))
+            walk(p, base)
+
     for s in sources:
         s = Path(s)
         if s.is_dir():
-            base = s.parent
-            out.append(SourceFile(s, names.nfc(s.name), 0, True))
-            for root, dirs, files in os.walk(s):
-                dirs.sort()
-                rp = Path(root)
-                for d in list(dirs):
-                    arc = names.nfc((rp / d).relative_to(base).as_posix())
-                    if skip_junk and names.is_junk(arc + "/x"):
-                        dirs.remove(d)
-                        continue
-                    out.append(SourceFile(rp / d, arc, 0, True))
-                for fn in sorted(files):
-                    p = rp / fn
-                    arc = names.nfc(p.relative_to(base).as_posix())
-                    if skip_junk and names.is_junk(arc):
-                        continue
-                    try:
-                        out.append(SourceFile(p, arc, p.stat().st_size))
-                    except OSError:
-                        continue
+            out.append(SourceFile(s, names.nfc(s.name), 0, True, s.stat().st_mtime))
+            walk(s, s.parent)
         elif s.is_file():
             if skip_junk and names.is_junk(s.name):
                 continue
-            out.append(SourceFile(s, names.nfc(s.name), s.stat().st_size))
+            st = s.stat()
+            out.append(SourceFile(s, names.nfc(s.name), st.st_size, False, st.st_mtime))
     return out
 
 
@@ -1368,13 +1481,23 @@ class _ProgressBuffered(io.BufferedIOBase):
         return self.read(n)
 
 
+def _safe_arcname(n: str) -> bool:
+    parts = n.replace("\\", "/").split("/")
+    return bool(n) and not n.startswith("/") and ":" not in n and ".." not in parts
+
+
 def _zip_info(f: SourceFile, compress_type: int, level) -> zipfile.ZipInfo:
-    st = f.path.stat()
-    zi = zipfile.ZipInfo.from_file(f.path, f.arcname + ("/" if f.is_dir else ""))
-    zi.compress_type = zipfile.ZIP_STORED if f.is_dir else compress_type
-    if not f.is_dir and level is not None:
-        zi.compress_level = level
-    del st
+    t = time.localtime(max(f.get_mtime(), 315532800))[:6]          # ZIP 시각은 1980년부터
+    zi = zipfile.ZipInfo(f.arcname + ("/" if f.is_dir else ""), t)
+    if f.is_dir:
+        zi.external_attr = (0o40755 << 16) | 0x10
+        zi.compress_type = zipfile.ZIP_STORED
+    else:
+        zi.external_attr = 0o644 << 16
+        zi.file_size = f.size
+        zi.compress_type = compress_type
+        if level is not None:
+            zi.compress_level = level
     return zi
 
 
@@ -1395,7 +1518,7 @@ def _write_one(files: list[SourceFile], out: Path, opts: CreateOptions, t: _Trac
                         continue
                     with open(f.path, "rb") as src:
                         data = src.read()          # pyzipper는 스트림 쓰기에서 AES를 지원하지 않는다
-                    zi = z.zipinfo_cls(f.arcname, time.localtime(f.path.stat().st_mtime)[:6])
+                    zi = z.zipinfo_cls(f.arcname, time.localtime(max(f.get_mtime(), 315532800))[:6])
                     zi.compress_type = ct
                     z.writestr(zi, data)
                     t.add(len(data), f.arcname)
@@ -1413,10 +1536,11 @@ def _write_one(files: list[SourceFile], out: Path, opts: CreateOptions, t: _Trac
                 if f.is_dir:
                     z.writestr(zi, b"")
                     continue
+                bufsize = CHUNK if f.size >= CHUNK else f.size + 1     # 작은 파일에 1MB 버퍼를 잡지 않는다
                 with open(f.path, "rb") as src, z.open(zi, "w", force_zip64=f.size > (1 << 31)) as dst:
                     while True:
                         t.check()
-                        b = src.read(CHUNK)
+                        b = src.read(bufsize)
                         if not b:
                             break
                         dst.write(b)
@@ -1436,7 +1560,10 @@ def _write_one(files: list[SourceFile], out: Path, opts: CreateOptions, t: _Trac
                     z.write(f.path, f.arcname)
                     continue
                 with open(f.path, "rb") as src:
-                    z.writef(_ProgressBuffered(src, t, f.arcname), f.arcname)
+                    # py7zr의 writef는 이름마다 가짜 경로를 디스크에서 확인해(파일 2만 개에 30초 넘게) 느리다.
+                    # 이름은 collect가 상대 경로로만 만들므로 여기서 글자로 확인하고 바로 쓴다.
+                    w = getattr(z, "_writef", None) if _safe_arcname(f.arcname) else None
+                    (w or z.writef)(_ProgressBuffered(src, t, f.arcname), f.arcname)
         return
     if fmt.startswith("tar"):
         mode = {"tar": "w", "tar.gz": "w:gz", "tar.xz": "w:xz", "tar.bz2": "w:bz2", "tar.zst": "w:zst"}[fmt]
@@ -1638,7 +1765,7 @@ def verify(outs: list[Path], password: str | None = None, progress: Progress | N
     for o in firsts:
         try:
             with open_archive(o, password or None) as r:
-                if isinstance(r, (ZipReader, RarReader)):
+                if isinstance(r, (ZipReader, RarReader, TarReader)):
                     bad += r.test(progress, cancel)
                 elif isinstance(r, SevenZipReader):
                     r._reopen()

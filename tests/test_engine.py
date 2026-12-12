@@ -273,6 +273,74 @@ def test_rar_passwords():
             pass
 
 
+def test_qa_regressions():
+    """형식 검수(tools/qa_formats.py·qa_edge.py)에서 찾아 고친 것들."""
+    import io, tarfile, gzip, zipfile
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        # 1) 이름 인코딩을 안 적는 ustar TAR에 CP949 바이트 이름(한국어 Windows tar.exe가 이렇게 만든다)
+        p = d / "cp949.tar"
+        raw = "자료/보고서.txt".encode("cp949")
+        with open(p, "wb") as f:
+            ti = tarfile.TarInfo(raw.decode("utf-8", "surrogateescape"))
+            ti.size = 2
+            tf = tarfile.open(fileobj=f, mode="w", format=tarfile.USTAR_FORMAT, encoding="utf-8",
+                              errors="surrogateescape")
+            tf.addfile(ti, io.BytesIO(b"ok"))
+            tf.close()
+        r = engine.open_archive(p)
+        assert [e.name for e in r.entries] == ["자료/보고서.txt"], [e.name for e in r.entries]
+        _, pairs = engine.plan_extract(r, d / "x1", mode="here")
+        r.extract(pairs)
+        r.close()
+        assert (d / "x1" / "자료" / "보고서.txt").read_bytes() == b"ok"
+        # 2) 0바이트 파일은 알아들을 수 있는 오류
+        (d / "empty.zip").write_bytes(b"")
+        try:
+            engine.open_archive(d / "empty.zip")
+            raise AssertionError("empty file opened")
+        except engine.ArchiveError as e:
+            assert "empty" in str(e)
+        # 3) 압축된 TAR 중간 손상은 검사에서 찾고, 잘린 파일은 ArchiveError
+        src = d / "src"
+        src.mkdir()
+        (src / "a.bin").write_bytes(os.urandom(300_000))
+        (src / "b.txt").write_bytes(b"zipsa " * 50000)
+        tgz = engine.create([src], d / "t.tar.gz", engine.CreateOptions("tar.gz", "deflate", 6))[0]
+        b = bytearray(tgz.read_bytes())
+        for i in range(len(b) // 2, len(b) // 2 + 64):
+            b[i] ^= 0x5A
+        (d / "flip.tar.gz").write_bytes(bytes(b))
+        assert engine.verify([d / "flip.tar.gz"]), "damaged tar.gz passed verify"
+        assert not engine.verify([tgz])
+        (d / "cut.tar.gz").write_bytes(tgz.read_bytes()[: len(b) * 6 // 10])
+        try:
+            engine.extract_all(d / "cut.tar.gz", d / "x3", mode="here")
+            raise AssertionError("truncated tar.gz extracted")
+        except engine.ArchiveError:
+            pass
+        assert not list((d / "x3").rglob("*.zipsa-part")) if (d / "x3").exists() else True
+        # 4) 빈 폴더에 풀 때(빠른 길)와 이미 있는 폴더에 풀 때(겹침 확인) 모두 같은 이름 두 개를 지킨다
+        z = d / "dup.zip"
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            with zipfile.ZipFile(z, "w") as zf:
+                zf.writestr("x/dup.txt", b"1")
+                zf.writestr("x/dup.txt", b"2")
+                zf.writestr("x/Dup.TXT", b"3")
+        for dest in (d / "new-folder", d):
+            r = engine.open_archive(z)
+            _, pairs = engine.plan_extract(r, dest, mode="here")
+            w = r.extract(pairs)
+            r.close()
+            assert len(w) == 3 and len({str(x).lower() for x in w}) == 3, w
+        # 5) 7z 빠른 쓰기에도 위험한 이름은 py7zr 검사로 넘어간다
+        assert engine._safe_arcname("자료/a.txt")
+        assert not engine._safe_arcname("../a.txt") and not engine._safe_arcname("C:/a") \
+            and not engine._safe_arcname("/a")
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):
