@@ -13,6 +13,10 @@ Windows SmartScreen 경고를 줄이기 위해 SignPath Foundation의 무료 오
 - 우리가 만든 파일(Zipsa.exe, 설치 프로그램)만 서명하고 Python·Qt DLL은 서명하지 않는다(조건: "자기 바이너리만").
 - exe·설치 프로그램 모두 제품 이름 `Zipsa`, 제품 버전 = `zipsa_app.__version__`.
 
+## 진행 상황
+
+- 2026-12-13 signpath.org/apply 신청서 제출 ("Form submitted" 확인). 답장 메일 기다리는 중.
+
 ## 대표님이 하실 일
 
 1. **GitHub 2단계 인증(MFA)** 이 켜져 있는지 확인 — SignPath 조건. (github.com → Settings → Password and authentication)
