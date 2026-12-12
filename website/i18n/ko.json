@@ -1,7 +1,7 @@
 {
   "meta": { "htmlLang": "ko", "ogLocale": "ko_KR", "short": "KO", "label": "한국어" },
   "common": {
-    "brand": "집사",
+    "brand": "집사 Zipsa",
     "skip": "본문으로 건너뛰기",
     "navAria": "주 메뉴",
     "langAria": "언어 선택",
@@ -21,7 +21,7 @@
     }
   },
   "index": {
-    "title": "집사 — 광고 없는 무료 압축 프로그램 (ZIP·7Z·RAR)",
+    "title": "집사 Zipsa — 광고 없는 무료 압축 프로그램 (ZIP·7Z·RAR)",
     "description": "광고 없는 무료 오픈소스 압축 프로그램. 한글 파일 이름이 안 깨지고, 풀기 전에 가짜 확장자·실행 파일·압축 폭탄을 알려 줘요. 메일·메신저·USB에 맞춰 나누고 AES-256 암호도 걸 수 있어요.",
     "eyebrow": "무료 · 오픈소스 · 광고 없음",
     "h1": "압축은 조용하게,<br>풀기는 안심하고.",
@@ -101,9 +101,9 @@
     "last": { "h2": "광고 없는 압축, 지금 바꿔 보세요", "p": "설치는 1분, 관리자 권한도 필요 없어요. 마음에 드시면 GitHub에 별 하나 부탁드려요." }
   },
   "dl": {
-    "title": "집사 다운로드 — 광고 없는 무료 압축 프로그램",
+    "title": "집사 Zipsa 다운로드 — 광고 없는 무료 압축 프로그램",
     "description": "집사(Zipsa) Windows 설치 프로그램과 포터블 zip을 받으세요. 관리자 권한 없이 설치되고 자동으로 업데이트돼요.",
-    "h1": "집사 다운로드",
+    "h1": "집사 Zipsa 다운로드",
     "version": "버전",
     "releasePending": "공개 준비 중",
     "license": "무료 · GPL-3.0-or-later",
