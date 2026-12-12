@@ -11,11 +11,12 @@ import time
 
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressDialog, \
-    QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel
 
 from .. import __version__, i18n, updater
 from ..i18n import tr
+from . import icons, theme
+from .widgets import ProgressDialog, _buttons, _dialog_base, _head, _indented, button, label, notice, status_icon
 
 
 class _Bridge(QObject):
@@ -27,42 +28,55 @@ class _Bridge(QObject):
 
 class UpdateDialog(QDialog):
     NOW, LATER, SKIP = 1, 2, 3
+    MAX_NOTES = 8
 
     def __init__(self, parent, info: dict):
         super().__init__(parent)
-        self.setWindowTitle(tr("upd.title"))
         self.choice = self.LATER
-        lay = QVBoxLayout(self)
-        head = QLabel(tr("upd.available", new=info["version"], cur=__version__))
-        head.setWordWrap(True)
-        head.setStyleSheet("font-weight:600; font-size:14px;")
-        lay.addWidget(head)
+        lay = _dialog_base(self, tr("upd.title"), 440)
+        important = bool(info.get("important"))
+        head, _t = _head("update", theme.ACCENT, tr("upd.head", new=info["version"]))
+        lay.addLayout(head)
+        lay.addSpacing(4)
+        cur = tr("upd.current", cur=__version__) + (f"  ·  {info['date']}" if info.get("date") else "")
+        lay.addLayout(_indented(label(cur, "caption", True)))
+        if important:
+            lay.addSpacing(12)
+            strip = QFrame()
+            strip.setObjectName("notice_warn")
+            sl = QHBoxLayout(strip)
+            sl.setContentsMargins(12, 8, 12, 8)
+            sl.setSpacing(8)
+            sl.addWidget(status_icon("warning", theme.WARN, 16), 0, Qt.AlignTop)
+            sl.addWidget(label(tr("upd.important"), "", True), 1)
+            lay.addWidget(strip)
         notes = updater.notes_for(info, i18n.current())
         if notes:
-            lay.addWidget(QLabel(tr("upd.notes")))
-            body = QLabel("<ul style='margin-left:-20px'>" + "".join(f"<li>{_esc(n)}</li>" for n in notes) + "</ul>")
-            body.setWordWrap(True)
-            body.setTextFormat(Qt.RichText)
-            lay.addWidget(body)
-        if info.get("important"):
-            imp = QLabel(tr("upd.important"))
-            imp.setStyleSheet("color:#d93c4a; font-weight:600;")
-            imp.setWordWrap(True)
-            lay.addWidget(imp)
-        row = QHBoxLayout()
-        skip = QPushButton(tr("upd.skip"))
-        later = QPushButton(tr("upd.later"))
-        now = QPushButton(tr("upd.now"))
+            lay.addSpacing(16)
+            lay.addWidget(label(tr("upd.notes"), "h3"))
+            lay.addSpacing(6)
+            for n in notes[: self.MAX_NOTES]:
+                row = QHBoxLayout()
+                row.setSpacing(8)
+                dot = QLabel()
+                dot.setPixmap(icons.dot_icon(theme.INK2, 16))
+                dot.setFixedSize(16, 18)
+                dot.setAlignment(Qt.AlignTop | Qt.AlignHCenter)
+                row.addWidget(dot, 0, Qt.AlignTop)
+                t = label(n, "body2", True)
+                t.setTextFormat(Qt.PlainText)
+                row.addWidget(t, 1)
+                lay.addLayout(row)
+                lay.addSpacing(4)
+            if len(notes) > self.MAX_NOTES:
+                lay.addWidget(label("…", "caption"))
+        lay.addSpacing(20)
+        skip = button(tr("upd.skip"), "flat", lambda: self._pick(self.SKIP))
+        skip.setVisible(not important)
+        later = button(tr("upd.later"), "", lambda: self._pick(self.LATER))
+        now = button(tr("upd.now"), "primary", lambda: self._pick(self.NOW))
         now.setDefault(True)
-        row.addWidget(skip)
-        row.addStretch(1)
-        row.addWidget(later)
-        row.addWidget(now)
-        lay.addLayout(row)
-        skip.clicked.connect(lambda: self._pick(self.SKIP))
-        later.clicked.connect(lambda: self._pick(self.LATER))
-        now.clicked.connect(lambda: self._pick(self.NOW))
-        self.setMinimumWidth(420)
+        lay.addLayout(_buttons(later, now, left=(skip,)))
 
     def _pick(self, c):
         self.choice = c
@@ -86,7 +100,7 @@ class UpdateController(QObject):
         self.b.progress.connect(self._on_progress)
         self.b.stage.connect(self._on_stage)
         self.b.finished.connect(self._on_finished)
-        self._prog: QProgressDialog | None = None
+        self._prog: ProgressDialog | None = None
         self._cancel = False
         QTimer.singleShot(20000, updater.cleanup)
         QTimer.singleShot(15000, lambda: self.check(manual=False, first=True))
@@ -121,11 +135,11 @@ class UpdateController(QObject):
         self._busy = False
         if err is not None or info is None:
             if manual:
-                QMessageBox.warning(self.win.widget(), tr("upd.title"), tr("upd.check_fail"))
+                notice(self.win.widget(), "warning", tr("upd.check_fail"))
             return
         if not updater.is_newer(info):
             if manual:
-                QMessageBox.information(self.win.widget(), tr("upd.title"), tr("upd.latest", cur=__version__))
+                notice(self.win.widget(), "success", tr("upd.latest", cur=__version__))
             return
         self.pending = info
         self.win.update_found(info["version"])
@@ -162,13 +176,10 @@ class UpdateController(QObject):
             return
         self._busy = True
         self._cancel = False
-        p = QProgressDialog(tr("upd.downloading"), tr("upd.cancel"), 0, 100, self.win.widget())
-        p.setWindowTitle(tr("upd.title"))
+        p = ProgressDialog(tr("upd.title"), self.win.widget())
+        p.head.setText(tr("upd.downloading"))
         p.setWindowModality(Qt.WindowModal)
-        p.setMinimumDuration(0)
-        p.setAutoClose(False)
-        p.setAutoReset(False)
-        p.canceled.connect(self._on_cancel)
+        p.on_cancel = self._on_cancel
         p.show()
         self._prog = p
 
@@ -192,18 +203,17 @@ class UpdateController(QObject):
 
     def _on_progress(self, done, total):
         if self._prog and total:
-            self._prog.setValue(int(done * 100 / total))
-            self._prog.setLabelText(tr("upd.downloading") + f"  {done / 1e6:.1f} / {total / 1e6:.1f} MB")
+            self._prog.update_progress(done, total)
 
     def _on_stage(self, stage):
         if self._prog and stage == "verify":
-            self._prog.setRange(0, 0)              # 끝을 모르는 진행 표시
-            self._prog.setLabelText(tr("upd.verifying"))
-            self._prog.setCancelButton(None)
+            self._prog.on_cancel = None             # 확인 단계는 멈출 수 없음
+            self._prog.set_stage(tr("upd.verifying"), cancellable=False)
 
     def _on_finished(self, result, err):
         self._busy = False
         if self._prog:
+            self._prog.on_cancel = None
             self._prog.close()
             self._prog = None
         if err is not None:
@@ -211,7 +221,7 @@ class UpdateController(QObject):
                 return
             self._fail(tr("upd.fail", err=str(err)))
             return
-        QMessageBox.information(self.win.widget(), tr("upd.title"), tr("upd.restart"))
+        notice(self.win.widget(), "success", tr("upd.restart"))
         try:
             self.win.save_all()
             self.win.save_state()
@@ -226,10 +236,8 @@ class UpdateController(QObject):
         self.win.quit_app()
 
     def _fail(self, msg: str):
-        box = QMessageBox(QMessageBox.Warning, tr("upd.title"), msg, parent=self.win.widget())
-        page = box.addButton(tr("upd.open_page"), QMessageBox.ActionRole)
-        box.addButton(QMessageBox.Close)
-        box.exec()
-        if box.clickedButton() is page:
+        k = notice(self.win.widget(), "error", msg,
+                   buttons=[("page", tr("upd.open_page")), ("close", tr("common.close"))])
+        if k == "page":
             QDesktopServices.openUrl(QUrl(updater.DOWNLOAD_PAGE))
 

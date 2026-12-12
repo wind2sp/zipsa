@@ -100,7 +100,7 @@ def write_version_file() -> Path:
   kids=[
     StringFileInfo([StringTable('040904B0', [
       StringStruct('CompanyName', 'NINEROW partners Co., Ltd.'),
-      StringStruct('FileDescription', 'Zipsa'),
+      StringStruct('FileDescription', '집사 Zipsa'),
       StringStruct('FileVersion', '{__version__}'),
       StringStruct('InternalName', 'Zipsa'),
       StringStruct('LegalCopyright', '(C) 2026 NINEROW partners Co., Ltd. and Zipsa contributors. GPL-3.0-or-later'),

@@ -9,13 +9,13 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon, QWidget
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QWidget
 
 from . import __version__, engine, i18n, safety
 from .common import Config, open_folder
 from .i18n import tr
 from .ui.update_ui import UpdateController
-from .ui.widgets import (Job, ProgressDialog, SafetyDialog, app_icon, ask_password, error_text)
+from .ui.widgets import (Job, ProgressDialog, SafetyDialog, ZMenu, app_icon, ask_password, error_text, notice)
 
 SERVER = "Zipsa-" + (os.environ.get("USERNAME") or os.environ.get("USER") or "user")
 BATCH_VERBS = ("--compress-zip", "--compress-7z", "--compress-dialog")
@@ -89,8 +89,8 @@ class ZipsaApp(QObject):
     # ------------------------------------------------------------ 트레이 (작업 표시줄 알림 영역)
     def _make_tray(self):
         self.tray = QSystemTrayIcon(app_icon(), self)
-        self.tray.setToolTip(f"{tr('app.name')} {__version__}")
-        m = QMenu()
+        self.tray.setToolTip(f"{tr('app.brand')} {__version__}")
+        m = ZMenu()
         m.addAction(tr("tray.open"), lambda: self.main_window().bring_to_front())
         self.tray_update = QAction(tr("menu.check_update"), m)
         self.tray_update.triggered.connect(lambda: self.updates.ask() if self.updates.pending else
@@ -110,7 +110,7 @@ class ZipsaApp(QObject):
             self.tray.showMessage(title, msg, app_icon(), 5000)
 
     def _set_tray_progress(self, pct: int | None, title: str = ""):
-        self.tray.setToolTip(f"{tr('app.name')} {__version__}" if pct is None else f"{title} {pct}%")
+        self.tray.setToolTip(f"{tr('app.brand')} {__version__}" if pct is None else f"{title} {pct}%")
 
     # ------------------------------------------------------------ 자동 업데이트가 쓰는 것
     def widget(self):
@@ -128,11 +128,10 @@ class ZipsaApp(QObject):
     def update_found(self, version: str):
         self.tray_update.setText(tr("upd.menu_install", new=version))
         for w in self.windows:
-            w.update_btn.setText(tr("upd.menu_install", new=version))
-            w.update_btn.setVisible(True)
+            w.set_update(version, bool((self.updates.pending or {}).get("important")))
 
     def _notify(self, msg: str):
-        self.notify(tr("app.name"), msg)
+        self.notify(tr("app.brand"), msg)
 
     def bring_to_front(self):
         self.main_window().bring_to_front()
@@ -287,7 +286,7 @@ class ZipsaApp(QObject):
             finish()
             if isinstance(ex, engine.Cancelled):
                 return
-            QMessageBox.warning(parent or self.widget(), tr("app.name"), error_text(ex))
+            notice(parent or self.widget(), "error", error_text(ex))
         job.done.connect(ok)
         job.failed.connect(fail)
         dlg.show()
@@ -323,7 +322,7 @@ class ZipsaApp(QObject):
                     return
                 self._quit_timer.start()
                 return
-            QMessageBox.warning(parent or self.widget(), tr("app.name"), error_text(ex))
+            notice(parent or self.widget(), "error", error_text(ex))
             self._quit_timer.start()
 
         dlg = ProgressDialog(tr("progress.opening"), parent)
@@ -418,8 +417,7 @@ class ZipsaApp(QObject):
             size = sum(o.stat().st_size for o in outs if o.exists())
             from .common import human_size
             if bad:
-                QMessageBox.warning(parent or self.widget(), tr("app.name"), tr("done.verify_failed",
-                                                                                 files="\n".join(bad[:10])))
+                notice(parent or self.widget(), "error", tr("done.verify_failed", files="\n".join(bad[:10])))
                 return
             msg = tr("done.compress", n=len(outs), size=human_size(size), name=outs[0].name)
             if verify:

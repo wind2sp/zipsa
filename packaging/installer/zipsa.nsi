@@ -186,6 +186,7 @@ Var HpDataCheck
 ; 문구 (HpStrings)
 Var L_Caption
 Var L_Tag
+Var L_Brand          ; 큰 글자·설치된 앱 이름: 한국어만 '집사 Zipsa'
 Var L_Head
 Var L_Text
 Var L_Meta
@@ -319,6 +320,7 @@ Var L_UpdWorking
       StrCpy $HpFace "Segoe UI"
       StrCpy $L_Caption "Zipsa Setup"
       StrCpy $L_Tag "Free archiver with no ads"
+      StrCpy $L_Brand "Zipsa"
       StrCpy $L_Options "Install options"
       StrCpy $L_Lang "Language"
       StrCpy $L_Dir "Install location"
@@ -381,6 +383,7 @@ Var L_UpdWorking
       StrCpy $HpFace "Microsoft YaHei UI"
       StrCpy $L_Caption "Zipsa 安装"
       StrCpy $L_Tag "无广告的免费压缩软件"
+      StrCpy $L_Brand "Zipsa"
       StrCpy $L_Options "安装选项"
       StrCpy $L_Lang "语言"
       StrCpy $L_Dir "安装位置"
@@ -443,6 +446,7 @@ Var L_UpdWorking
       StrCpy $HpFace "Yu Gothic UI"
       StrCpy $L_Caption "Zipsa セットアップ"
       StrCpy $L_Tag "広告なしの無料圧縮ソフト"
+      StrCpy $L_Brand "Zipsa"
       StrCpy $L_Options "インストールオプション"
       StrCpy $L_Lang "言語"
       StrCpy $L_Dir "インストール先"
@@ -457,8 +461,8 @@ Var L_UpdWorking
       StrCpy $L_Close "閉じる"
       StrCpy $L_Failed "Zipsa をインストールできませんでした。もう一度お試しください。"
       StrCpy $L_Running "Zipsa が実行中です。ウィンドウを閉じる（またはトレイアイコンを右クリックして終了する）と［再試行］を押してください。"
-      StrCpy $L_UnCaption "집사 のアンインストール"
-      StrCpy $L_UnHead "집사 をアンインストールしますか？"
+      StrCpy $L_UnCaption "Zipsa のアンインストール"
+      StrCpy $L_UnHead "Zipsa をアンインストールしますか？"
       StrCpy $L_UnText "アプリ、ショートカット、エクスプローラーのメニューを削除します。ファイルや圧縮ファイルには触れません。"
       StrCpy $L_UnData "Zipsa の設定も削除する"
       StrCpy $L_UnGo "アンインストール"
@@ -466,7 +470,7 @@ Var L_UpdWorking
       StrCpy $L_UnWorking "アンインストールしています…"
       StrCpy $L_UnDoneHead "アンインストールが完了しました"
       StrCpy $L_UnDoneText "ファイルはそのまま残っています。ご利用ありがとうございました。"
-      StrCpy $L_UpdWorking "집사 をアップデートしています…"
+      StrCpy $L_UpdWorking "Zipsa をアップデートしています…"
       ${If} $HpKind = 1
         StrCpy $L_Head "アップデートの準備ができました"
         StrCpy $L_Text "設定はそのまま残ります。"
@@ -503,8 +507,9 @@ Var L_UpdWorking
       StrCpy $L_DoneText "エクスプローラーで圧縮ファイルを右クリックするか、スタートメニューから Zipsa を開けます。"
     ${Else}
       StrCpy $HpFace "Malgun Gothic"
-      StrCpy $L_Caption "집사 설치"
+      StrCpy $L_Caption "집사 Zipsa 설치"
       StrCpy $L_Tag "광고 없는 무료 압축 프로그램"
+      StrCpy $L_Brand "집사 Zipsa"
       StrCpy $L_Options "설치 옵션"
       StrCpy $L_Lang "언어"
       StrCpy $L_Dir "설치 위치"
@@ -519,7 +524,7 @@ Var L_UpdWorking
       StrCpy $L_Close "닫기"
       StrCpy $L_Failed "집사를 설치하지 못했어요. 다시 시도해 주세요."
       StrCpy $L_Running "집사가 실행 중이에요. 집사 창을 닫거나 트레이(시계 옆) 아이콘을 오른쪽 클릭해 종료한 뒤 [다시 시도]를 눌러 주세요."
-      StrCpy $L_UnCaption "집사 제거"
+      StrCpy $L_UnCaption "집사 Zipsa 제거"
       StrCpy $L_UnHead "집사를 제거할까요?"
       StrCpy $L_UnText "앱과 바로가기, 탐색기 메뉴를 지워요. 내 파일과 압축 파일은 건드리지 않아요."
       StrCpy $L_UnData "집사 설정도 지우기"
@@ -702,7 +707,7 @@ Var L_UpdWorking
       StrCpy $HpBodyH ${HP_PBODY}
       !insertmacro HP_HERO_CTL $HpHeroIcon ${HP_STYLE_ICON} 24 18 40 40 ""
       StrCpy $3 40
-      !insertmacro HP_HERO_CTL $HpHeroTitle ${HP_STYLE_HERO} 80 14 316 26 "Zipsa"
+      !insertmacro HP_HERO_CTL $HpHeroTitle ${HP_STYLE_HERO} 80 14 316 26 "$L_Brand"
       !insertmacro HP_HERO_CTL $HpHeroTag ${HP_STYLE_HERO} 80 40 316 22 "$L_UpdWorking"
       !insertmacro HP_FONT $0 "Segoe UI Semibold" 18 400
       SendMessage $HpHeroTitle ${WM_SETFONT} $0 1
@@ -712,7 +717,7 @@ Var L_UpdWorking
       StrCpy $HpBodyH ${HP_BODY}
       !insertmacro HP_HERO_CTL $HpHeroIcon ${HP_STYLE_ICON} ${HP_PAD} 34 60 60 ""
       StrCpy $3 60
-      !insertmacro HP_HERO_CTL $HpHeroTitle ${HP_STYLE_HERO} 116 34 400 40 "Zipsa"
+      !insertmacro HP_HERO_CTL $HpHeroTitle ${HP_STYLE_HERO} 116 34 400 40 "$L_Brand"
       !insertmacro HP_HERO_CTL $HpHeroTag ${HP_STYLE_HERO} 117 74 410 22 "$L_Tag"
       SendMessage $HpHeroTitle ${WM_SETFONT} $HpFontTitle 1
       ; 띠 아래 가는 선: 녹색 한 줄
@@ -1150,6 +1155,7 @@ Function HpLanguageChanged
   Call HpStrings
   Call HpFonts
   SendMessage $HpHeroTag ${WM_SETTEXT} 0 "STR:$L_Tag"
+  SendMessage $HpHeroTitle ${WM_SETTEXT} 0 "STR:$L_Brand"
   SendMessage $HpHeroTag ${WM_SETFONT} $HpFontTag 0
   StrCpy $HpReloading 1
   ${NSD_KillTimer} HpHoverTick
@@ -1377,7 +1383,11 @@ Section "Install"
     CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
   ${EndIf}
 
-  WriteRegStr HKCU "${UKEY}" "DisplayName" "${APP}"
+  StrCpy $0 "$L_Brand"                 ; 보이는 이름만 언어별(등록 키 ${UKEY}는 그대로 Zipsa)
+  ${If} $0 == ""
+    StrCpy $0 "${APP}"
+  ${EndIf}
+  WriteRegStr HKCU "${UKEY}" "DisplayName" "$0"
   WriteRegStr HKCU "${UKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UKEY}" "Publisher" "${PUBLISHER}"
   WriteRegStr HKCU "${UKEY}" "DisplayIcon" "$INSTDIR\${EXE},0"

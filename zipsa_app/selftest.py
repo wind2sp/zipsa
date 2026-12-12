@@ -71,8 +71,12 @@ def run() -> int:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtWidgets import QApplication
         app = QApplication.instance() or QApplication(sys.argv[:1])
-        from .ui.theme import QSS
-        app.setStyleSheet(QSS)
+        from .ui import theme
+        theme.apply(app)                             # 스타일시트 + 아이콘 PNG(체크·화살표) 만들기까지
+        assert app.styleSheet() and "QMenu" in app.styleSheet()
+        from .ui import icons
+        for n in icons.NAMES:                        # 화면 아이콘이 모두 그려지는지
+            assert not icons.pixmap(n, theme.INK2, 16).isNull(), n
         from .ui.widgets import app_icon
         assert not app_icon().isNull()
 

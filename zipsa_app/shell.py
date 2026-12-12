@@ -104,8 +104,8 @@ def register() -> None:
     _set(H, f"{BASE}\\{PROGID}", {"": tr("shell.progid")})
     _set(H, f"{BASE}\\{PROGID}\\DefaultIcon", {"": icon or "%SystemRoot%\\System32\\zipfldr.dll,0"})
     _set(H, f"{BASE}\\{PROGID}\\shell\\open\\command", {"": f'{q} "%1"'})
-    _set(H, rf"{BASE}\Applications\Zipsa.exe", {"FriendlyAppName": tr("app.name")})
-    _set(H, CAPS, {"ApplicationName": tr("app.name"), "ApplicationDescription": tr("app.tagline")})
+    _set(H, rf"{BASE}\Applications\Zipsa.exe", {"FriendlyAppName": tr("app.brand")})
+    _set(H, CAPS, {"ApplicationName": tr("app.brand"), "ApplicationDescription": tr("app.tagline")})
     for ext in ARCHIVE_EXTS:
         _cascade(H, rf"{BASE}\SystemFileAssociations\{ext}\shell\Zipsa.Extract", tr("shell.extract_menu"), icon, [
             ("1here", tr("shell.extract_here"), f'{q} --extract-here "%1"'),
