@@ -1,0 +1,4 @@
+{"ko": ["첫 공개 버전이에요.", "ZIP·7z·TAR 만들기(AES-256 비밀번호), RAR·ISO·CAB 등 열기", "깨진 한글 이름 복구, 풀기 전 안전 검사", "메일·메신저·USB용 보내기 좋은 압축, 우클릭 메뉴"],
+ "en": ["First public release.", "Create ZIP, 7z and TAR (AES-256 passwords); open RAR, ISO, CAB and more", "Repairs broken Korean/Japanese/Chinese names; safety check before extracting", "Send-ready presets for mail, messengers and USB; Explorer right-click menu"],
+ "ja": ["最初の公開バージョンです。", "ZIP・7z・TAR の作成（AES-256 パスワード）、RAR・ISO・CAB などを開く", "文字化けしたファイル名の修復、展開前の安全チェック", "メール・メッセンジャー・USB 向けの送信しやすい圧縮、右クリックメニュー"],
+ "zh": ["首个公开版本。", "创建 ZIP、7z、TAR（AES-256 密码），打开 RAR、ISO、CAB 等", "修复乱码文件名，解压前安全检查", "适合邮件、聊天工具和 U 盘的发送预设，右键菜单"]}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "installer": the NSIS installer (upload-artifact wraps it in a zip).
+     Zipsa.exe inside was already signed in the first request. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="Zipsa-win64-setup.exe" product-name="Zipsa">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

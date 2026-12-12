@@ -21,7 +21,19 @@ def data(src: Path, dest: str) -> list[str]:
     return ["--add-data", f"{src}{SEP}{dest}"]
 
 
+def zip_only() -> None:
+    """--zip-only: 이미 만든 dist/Zipsa(예: 서명한 Zipsa.exe로 바꾼 뒤)를 다시 점검하고 zip만 새로 만든다."""
+    exe = HERE / "dist" / "Zipsa" / "Zipsa.exe"
+    r = subprocess.run([str(exe), "--selftest"], creationflags=NOWIN)
+    print("selftest", "PASS" if r.returncode == 0 else f"FAIL ({r.returncode})")
+    if r.returncode == 0:
+        print(make_windows_zip())
+    sys.exit(r.returncode)
+
+
 def main():
+    if "--zip-only" in sys.argv[1:]:
+        zip_only()
     subprocess.run([sys.executable, str(HERE / "assets" / "make_icon.py")], check=True, creationflags=NOWIN)
     excludes = ["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
                 "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtCharts", "PySide6.QtDataVisualization",

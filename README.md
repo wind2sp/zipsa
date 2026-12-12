@@ -11,7 +11,8 @@ and risky files are flagged before you extract them.
 <a href="https://github.com/wind2sp/zipsa/releases/latest">Download</a> ·
 <a href="https://gdra.mycafe24.com/zipsa/">Website</a> ·
 <a href="#한국어">한국어</a> ·
-<a href="LICENSE">GPL-3.0</a>
+<a href="LICENSE">GPL-3.0</a> ·
+<a href="CODE_SIGNING_POLICY.md">Code signing policy</a>
 </p>
 
 <p align="center"><img src="docs/screens/archive-en.png" width="760" alt="Zipsa showing an archive with fixed file names and a safety warning"></p>
@@ -95,6 +96,12 @@ Python 3.14 or newer (for `compression.zstd`).
 
 Bug reports, translations and broken-name samples are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 Translations live in `zipsa_app/locales/*.json`. For security problems, see [SECURITY.md](SECURITY.md).
+
+## Code signing policy
+
+Releases are being prepared for free code signing by [SignPath.io](https://about.signpath.io), with a certificate by
+[SignPath Foundation](https://signpath.org). Who builds, reviews and approves signed releases is described in
+[CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
 ## License
 
