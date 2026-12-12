@@ -216,8 +216,8 @@ class MainWindow(QMainWindow):
         v.addSpacing(16)
         feats = QHBoxLayout()
         feats.setSpacing(0)
-        items = (("feat.noads", "no-popup"), ("feat.formats", "file"), ("feat.secure", "lock"),
-                 ("feat.send", "envelope"))
+        items = (("feat.noads", "no-popup"), ("feat.formats", "file"), ("feat.unnest", "folder"),
+                 ("feat.secure", "lock"), ("feat.send", "envelope"))
         for i, (k, ic) in enumerate(items):
             if i:
                 feats.addWidget(vline())
@@ -505,7 +505,8 @@ class MainWindow(QMainWindow):
         counts = {k: sum(1 for f in self.findings if f.level == k) for k in ("danger", "warn")}
         ic, col = {"danger": ("danger", theme.DANGER), "warn": ("warning", theme.WARN)}.get(lvl, ("check-circle", theme.ACCENT))
         self.safety_icon.setPixmap(icons.pixmap(ic, col, 16))
-        self.safety_text.setText(tr(f"safety.bar_{lvl}", d=f"<b>{counts['danger']}</b>", w=f"<b>{counts['warn']}</b>"))
+        key = "safety.bar_danger_only" if lvl == "danger" and not counts["warn"] else f"safety.bar_{lvl}"   # '확인할 파일 0개' 안 보이게
+        self.safety_text.setText(tr(key, d=f"<b>{counts['danger']}</b>", w=f"<b>{counts['warn']}</b>"))
         self.safety_text.setStyleSheet(f"color:{theme.INK2 if lvl == 'ok' else theme.INK};")
         self.safety_more.setProperty("tone", {"danger": "danger", "warn": "warn"}.get(lvl, ""))
         self.safety_more.setIcon(icons.icon("chevron-right", {"danger": theme.DANGER, "warn": theme.WARN}.get(lvl, theme.ACCENT), 12))

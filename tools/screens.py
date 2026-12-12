@@ -51,7 +51,7 @@ def main():
     tmp = Path(tempfile.mkdtemp())
     src, arc = sample(tmp)
     w = app.main_window()
-    w.resize(1040, 660)
+    w.resize(1040, 760)
 
     def shot(widget, name):
         qapp.processEvents()
