@@ -136,7 +136,7 @@
         <div><h3>创建</h3><p class="mono">ZIP (Deflate · Zstandard · AES-256) · 7Z (LZMA2 · AES-256) · TAR · TAR.GZ · TAR.XZ · TAR.BZ2 · TAR.ZST</p></div>
         <div><h3>解压 · 打开</h3><p class="mono">ZIP · 7Z · RAR · RAR5 · TAR · GZ · XZ · BZ2 · ZST · ISO · CAB · LZH · ARJ · XAR · CPIO · .001</p></div>
       </div>
-      <p class="note center">RAR、ISO、CAB等格式通过Windows 10、11内置的libarchive读取，无需另外安装。暂不支持解压加密的RAR。</p>
+      <p class="note center">RAR（包括固实、RAR5、分卷 part1.rar 和加密的 RAR）由 Zipsa 自带的 RAR 组件解压。ISO、CAB 等格式通过 Windows 10、11 内置的 libarchive 读取，无需另外安装。</p>
     </div>
   </section>
 
@@ -163,7 +163,7 @@ Zipsa.exe a report.zip ./report --preset mail</pre>
         <details><summary>能和现在用的压缩软件一起用吗？</summary><p>能。Zipsa不会擅自更改默认压缩软件。右键菜单中会另外加入“用Zipsa解压”和“用Zipsa压缩”。如想设为默认应用，可在Zipsa菜单中选择“将Zipsa设为默认压缩软件”。</p></details>
         <details><summary>Windows 11中看不到右键菜单。</summary><p>Windows 11把应用菜单放在“显示更多选项”（Shift+F10）里，“用Zipsa解压”和“用Zipsa压缩”就在其中。</p></details>
         <details><summary>首次运行时出现“Windows 已保护你的电脑”窗口。</summary><p>这是因为Zipsa尚未进行代码签名而显示的提示。点击“更多信息 → 仍要运行”即可。下载的文件是否正确，可用下载页面上的SHA-256值核对。</p></details>
-        <details><summary>能解压加密的压缩包吗？</summary><p>能解压加密的ZIP（ZipCrypto和AES）和7Z文件。暂不支持加密的RAR。</p></details>
+        <details><summary>能解压加密的压缩包吗？</summary><p>能解压加密的 ZIP（ZipCrypto 和 AES）、7Z 和 RAR 文件。</p></details>
         <details><summary>Zstandard格式的ZIP在哪里能打开？</summary><p>可在Zipsa和新版7-Zip等软件中打开。如果不确定对方用什么软件，请使用默认格式（Deflate），它在Windows资源管理器中也能直接打开。</p></details>
         <details><summary>Zipsa会把我的文件发到别处吗？</summary><p>不会。压缩和检查都在你的电脑上完成。唯一的联网是检查更新（GitHub），并可在设置中关闭。</p></details>
       </div>

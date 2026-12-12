@@ -51,10 +51,10 @@ and risky files are flagged before you extract them.
 | 7z (incl. AES-256, hidden names) | ✓ | ✓ |
 | TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.ZST | ✓ | ✓ |
 | GZ, BZ2, XZ, ZST (single file) | | ✓ |
-| RAR, ISO, CAB, LZH, ARJ, CPIO and more (via Windows' built-in libarchive) | | ✓ |
+| RAR 2.x–5, incl. solid, split (`part1.rar`) and password-protected (via the bundled [rardecode](https://github.com/nwaples/rardecode) helper) | | ✓ |
+| ISO, CAB, LZH, ARJ, CPIO and more (via Windows' built-in libarchive) | | ✓ |
 | Split volumes (`.001`, `.zip.001`) | ✓ | ✓ |
 
-Password-protected RAR files and solid RAR4 archives are not supported yet (Windows' built-in libarchive cannot read them).
 
 ## Everyday use
 
@@ -84,13 +84,14 @@ Windows 10 and 11, 64-bit.
 
 ```
 python -m pip install -r requirements.txt
+cd rarhelper && go build -o ../bin/zipsa-rar.exe . && cd ..   # RAR helper (Go 1.26+)
 python zipsa_main.py              # run
 python tests/test_engine.py       # tests
 python build.py                   # build dist/Zipsa (PyInstaller) and run --selftest
 python packaging/installer/make_installer.py   # build the installer (NSIS)
 ```
 
-Python 3.14 or newer (for `compression.zstd`).
+Python 3.14 or newer (for `compression.zstd`) and Go 1.26 or newer (for the RAR helper).
 
 ## Contributing
 
@@ -119,7 +120,7 @@ Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md]
 - **풀기 전에 안전 검사.** 이중 확장자(`견적서.pdf.exe`), 숨은 실행 파일, 경로 공격, 압축 폭탄, 매크로 문서를 미리 알려 주고,
   위험한 파일만 빼고 풀 수 있어요.
 - **보내기 좋게 압축.** 메일(18MB씩 따로 열리는 ZIP), 메신저, USB, 가장 작게, 가장 빠르게 중에서 고르면 설정은 집사가 맞춰요.
-- **다양한 형식.** ZIP·7z(AES-256 비밀번호)·TAR 계열을 만들고, RAR·ISO·CAB 등도 열어요.
+- **다양한 형식.** ZIP·7z(AES-256 비밀번호)·TAR 계열을 만들고, 솔리드·암호 RAR을 포함한 RAR과 ISO·CAB 등도 열어요.
 - **우클릭 메뉴**, 똑똑하게 풀기(폴더 하나면 그대로, 낱개 파일이면 새 폴더에), 미리 보기, 자동 업데이트.
 
 [내려받기](https://github.com/wind2sp/zipsa/releases/latest) · [홈페이지](https://gdra.mycafe24.com/zipsa/) · 문의 wind2sp@9rowpar.com

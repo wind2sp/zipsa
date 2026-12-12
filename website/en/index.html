@@ -136,7 +136,7 @@
         <div><h3>Create</h3><p class="mono">ZIP (Deflate · Zstandard · AES-256) · 7Z (LZMA2 · AES-256) · TAR · TAR.GZ · TAR.XZ · TAR.BZ2 · TAR.ZST</p></div>
         <div><h3>Extract · open</h3><p class="mono">ZIP · 7Z · RAR · RAR5 · TAR · GZ · XZ · BZ2 · ZST · ISO · CAB · LZH · ARJ · XAR · CPIO · .001</p></div>
       </div>
-      <p class="note center">RAR, ISO, CAB and similar formats are read with the libarchive that ships with Windows 10 and 11, so there is nothing extra to install. Password-protected RAR is not supported yet.</p>
+      <p class="note center">RAR, including solid, RAR5, split (part1.rar) and password-protected archives, is read by the RAR helper that comes with Zipsa. ISO, CAB and similar formats are read with the libarchive that ships with Windows 10 and 11, so there is nothing extra to install.</p>
     </div>
   </section>
 
@@ -163,7 +163,7 @@ Zipsa.exe a report.zip ./report --preset mail</pre>
         <details><summary>Can I keep my current archiver?</summary><p>Yes. Zipsa never changes your default apps behind your back. It adds its own "Extract with Zipsa" and "Compress with Zipsa" menus. To make it the default, use "Make Zipsa the default archiver" in its menu.</p></details>
         <details><summary>I can't see the right-click menu on Windows 11.</summary><p>Windows 11 puts app menus under "Show more options" (Shift+F10). "Extract with Zipsa" and "Compress with Zipsa" are there.</p></details>
         <details><summary>"Windows protected your PC" appears on first launch.</summary><p>Zipsa is not code-signed yet, so Windows shows this notice. Click "More info → Run anyway". You can verify the download with the SHA-256 value on the download page.</p></details>
-        <details><summary>Can it open password-protected archives?</summary><p>Yes for ZIP (ZipCrypto and AES) and 7Z. Password-protected RAR is not supported yet.</p></details>
+        <details><summary>Can it open password-protected archives?</summary><p>Yes for ZIP (ZipCrypto and AES), 7Z and RAR.</p></details>
         <details><summary>Where do Zstandard ZIPs open?</summary><p>In Zipsa and recent versions of 7-Zip, among others. If you are not sure what the recipient uses, keep the default (Deflate), which also opens in File Explorer.</p></details>
         <details><summary>Does Zipsa send my files anywhere?</summary><p>No. Compressing and checking happen entirely on your PC. The only connection is the update check (GitHub), which you can turn off.</p></details>
       </div>

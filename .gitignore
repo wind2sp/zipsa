@@ -7,3 +7,4 @@ __pycache__/
 .venv/
 packaging/installer/*.exe
 website/node_modules/
+bin/

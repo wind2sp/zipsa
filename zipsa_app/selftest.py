@@ -76,11 +76,29 @@ def run() -> int:
         from .ui.widgets import app_icon
         assert not app_icon().isNull()
 
+    def rar():
+        """RAR 도우미가 들어 있고(빌드한 exe) 한글 이름 RAR을 읽고 풀 수 있는지."""
+        from .rar4_store import make_rar4
+        helper = engine.rar_helper()
+        if getattr(sys, "frozen", False) or sys.platform == "win32":
+            assert helper, "bin/zipsa-rar.exe missing"
+        if not helper:
+            return
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "t.rar"
+            p.write_bytes(make_rar4({"자료/한글.txt": "집사".encode()}, ["자료"]))
+            r = engine.open_archive(p)
+            assert isinstance(r, engine.RarReader), type(r)
+            _, pairs = engine.plan_extract(r, Path(d) / "out", mode="here")
+            r.extract(pairs)
+            assert (Path(d) / "out" / "자료" / "한글.txt").read_bytes() == "집사".encode()
+
     step("assets", assets)
     step("locales", locales)
     step("roundtrip", roundtrip)
     step("hangul", hangul)
     step("safety", safety_check)
+    step("rar", rar)
     if "--no-gui" not in sys.argv:
         step("gui", gui)
     try:

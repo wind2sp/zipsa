@@ -201,6 +201,41 @@ def test_estimate_and_libarchive():
         assert (out / "notes.txt").read_bytes() == b"hello"
 
 
+def test_rar_helper():
+    """RAR 도우미(zipsa-rar.exe, rardecode): 목록·한글 이름·미리 보기·풀기·체크섬 오류."""
+    if not engine.rar_helper():
+        print("  zipsa-rar helper not built — skipped")
+        return
+    from zipsa_app.rar4_store import make_rar4
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        p = d / "t.rar"
+        p.write_bytes(make_rar4({"자료/한글 문서.txt": "안녕 rar".encode(), "日本語.txt": b"jp" * 1000}, ["자료"]))
+        r = engine.open_archive(p)
+        assert isinstance(r, engine.RarReader), type(r)
+        assert [e.name for e in r.entries] == ["자료", "자료/한글 문서.txt", "日本語.txt"], [e.name for e in r.entries]
+        assert r.read_bytes(r.entries[1]) == "안녕 rar".encode()
+        _, pairs = engine.plan_extract(r, d / "out", mode="here")
+        got = []
+        written = r.extract(pairs, progress=lambda done, total, name: got.append(done))
+        assert len(written) == 2 and got, (written, got)
+        assert (d / "out" / "자료" / "한글 문서.txt").read_bytes() == "안녕 rar".encode()
+        assert (d / "out" / "日本語.txt").read_bytes() == b"jp" * 1000
+        assert not list((d / "out").rglob("*.zipsa-part"))
+        bad = bytearray(p.read_bytes())          # 내용 한 바이트를 바꾸면 체크섬 오류로 알려야 한다
+        i = bad.index("안녕 rar".encode())
+        bad[i] ^= 0xFF
+        (d / "bad.rar").write_bytes(bytes(bad))
+        r2 = engine.open_archive(d / "bad.rar")
+        _, pairs = engine.plan_extract(r2, d / "out2", mode="here")
+        try:
+            r2.extract(pairs)
+            raise AssertionError("checksum error not reported")
+        except engine.ArchiveError as e:
+            assert "checksum" in str(e), e
+        assert not list((d / "out2").rglob("*.zipsa-part"))
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):

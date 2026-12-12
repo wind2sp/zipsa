@@ -77,7 +77,7 @@
       "h2": "Formats",
       "makeH": "Create",
       "readH": "Extract · open",
-      "note": "RAR, ISO, CAB and similar formats are read with the libarchive that ships with Windows 10 and 11, so there is nothing extra to install. Password-protected RAR is not supported yet."
+      "note": "RAR, including solid, RAR5, split (part1.rar) and password-protected archives, is read by the RAR helper that comes with Zipsa. ISO, CAB and similar formats are read with the libarchive that ships with Windows 10 and 11, so there is nothing extra to install."
     },
     "cli": {
       "h2": "On the command line too",
@@ -93,7 +93,7 @@
         { "q": "Can I keep my current archiver?", "a": "Yes. Zipsa never changes your default apps behind your back. It adds its own \"Extract with Zipsa\" and \"Compress with Zipsa\" menus. To make it the default, use \"Make Zipsa the default archiver\" in its menu." },
         { "q": "I can't see the right-click menu on Windows 11.", "a": "Windows 11 puts app menus under \"Show more options\" (Shift+F10). \"Extract with Zipsa\" and \"Compress with Zipsa\" are there." },
         { "q": "\"Windows protected your PC\" appears on first launch.", "a": "Zipsa is not code-signed yet, so Windows shows this notice. Click \"More info → Run anyway\". You can verify the download with the SHA-256 value on the download page." },
-        { "q": "Can it open password-protected archives?", "a": "Yes for ZIP (ZipCrypto and AES) and 7Z. Password-protected RAR is not supported yet." },
+        { "q": "Can it open password-protected archives?", "a": "Yes for ZIP (ZipCrypto and AES), 7Z and RAR." },
         { "q": "Where do Zstandard ZIPs open?", "a": "In Zipsa and recent versions of 7-Zip, among others. If you are not sure what the recipient uses, keep the default (Deflate), which also opens in File Explorer." },
         { "q": "Does Zipsa send my files anywhere?", "a": "No. Compressing and checking happen entirely on your PC. The only connection is the update check (GitHub), which you can turn off." }
       ]
@@ -123,7 +123,7 @@
     "first": { "h": "First install", "steps": ["Download and run the installer.", "If \"Windows protected your PC\" appears, click \"More info → Run anyway\" (Zipsa is not code-signed yet).", "Click \"Install\" and you're done. Try right-clicking an archive."] },
     "menu": { "h": "Right-click menu", "p": "Archives get \"Extract with Zipsa ▸ Extract here · Extract to folder · Open with Zipsa · Safety check\"; all files and folders get \"Compress with Zipsa ▸ Compress to ZIP now · Compress… · Smallest 7Z\". On Windows 11 they are under \"Show more options\"." },
     "auto": { "h": "Automatic updates", "p": "Zipsa checks for a new version at launch and once a day, shows what changed and asks first. A download is used only after its size, SHA-256 and self-test pass. You can turn this off." },
-    "req": { "h": "Requirements", "items": ["Windows 10 (1803 or later) · Windows 11, 64-bit", "About 70 MB of disk space", "RAR and ISO reading uses a component built into Windows"] },
+    "req": { "h": "Requirements", "items": ["Windows 10 (1803 or later) · Windows 11, 64-bit", "About 70 MB of disk space", "ISO and CAB reading uses a component built into Windows"] },
     "hash": { "h": "Verify the download", "p": "Run <code>Get-FileHash file-name</code> in PowerShell and compare it with the SHA-256 value above." },
     "remove": { "h": "Uninstall", "p": "Remove \"Zipsa\" in Settings › Apps. The app and its right-click menu are removed; your files and archives are not touched." }
   }

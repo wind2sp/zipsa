@@ -136,7 +136,7 @@
         <div><h3>作成</h3><p class="mono">ZIP (Deflate · Zstandard · AES-256) · 7Z (LZMA2 · AES-256) · TAR · TAR.GZ · TAR.XZ · TAR.BZ2 · TAR.ZST</p></div>
         <div><h3>展開 · 閲覧</h3><p class="mono">ZIP · 7Z · RAR · RAR5 · TAR · GZ · XZ · BZ2 · ZST · ISO · CAB · LZH · ARJ · XAR · CPIO · .001</p></div>
       </div>
-      <p class="note center">RAR・ISO・CABなどの形式は、Windows 10・11に組み込まれているlibarchiveで読み込むため、追加のインストールは不要です。パスワード付きのRARにはまだ対応していません。</p>
+      <p class="note center">RARは、ソリッド・RAR5・分割（part1.rar）・パスワード付きも含めて、Zipsaに同梱のRARヘルパーで展開します。ISO・CABなどの形式は、Windows 10・11に組み込まれているlibarchiveで読み込むため、追加のインストールは不要です。</p>
     </div>
   </section>
 
@@ -163,7 +163,7 @@ Zipsa.exe a report.zip ./report --preset mail</pre>
         <details><summary>今使っている圧縮ソフトと併用できますか？</summary><p>はい。Zipsaが既定の圧縮ソフトを勝手に変更することはありません。右クリックメニューに「Zipsaで展開」「Zipsaで圧縮」が別に追加されます。既定のアプリにしたい場合は、Zipsaのメニューの「Zipsaを既定の圧縮ソフトにする」から設定できます。</p></details>
         <details><summary>Windows 11で右クリックメニューが表示されません。</summary><p>Windows 11では、アプリのメニューは「その他のオプションを確認」（Shift+F10）の中にあります。その中に「Zipsaで展開」「Zipsaで圧縮」があります。</p></details>
         <details><summary>初めて起動したときに「WindowsによってPCが保護されました」と表示されます。</summary><p>まだコード署名証明書がないために表示される案内です。「詳細情報 → 実行」をクリックしてください。ダウンロードしたファイルが正しいかどうかは、ダウンロードページのSHA-256の値で確認できます。</p></details>
-        <details><summary>パスワード付きの圧縮ファイルも展開できますか？</summary><p>ZIP（ZipCrypto・AES）と7Zのパスワード付きファイルは展開できます。パスワード付きのRARにはまだ対応していません。</p></details>
+        <details><summary>パスワード付きの圧縮ファイルも展開できますか？</summary><p>ZIP（ZipCrypto・AES）、7Z、RARのパスワード付きファイルを展開できます。</p></details>
         <details><summary>Zstandard形式のZIPはどこで開けますか？</summary><p>Zipsaや最新の7-Zipなどで開けます。受け取る人が何を使っているか分からない場合は、既定の形式（Deflate）をお使いください。既定の形式ならWindowsのエクスプローラーでもそのまま開けます。</p></details>
         <details><summary>ファイルをどこかに送信していませんか？</summary><p>いいえ。圧縮も検査もすべてお使いのPCの中で行います。インターネットに接続するのは更新の確認（GitHub）だけで、設定でオフにできます。</p></details>
       </div>

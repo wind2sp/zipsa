@@ -136,7 +136,7 @@
         <div><h3>만들기</h3><p class="mono">ZIP (Deflate · Zstandard · AES-256) · 7Z (LZMA2 · AES-256) · TAR · TAR.GZ · TAR.XZ · TAR.BZ2 · TAR.ZST</p></div>
         <div><h3>풀기 · 열기</h3><p class="mono">ZIP · 7Z · RAR · RAR5 · TAR · GZ · XZ · BZ2 · ZST · ISO · CAB · LZH · ARJ · XAR · CPIO · .001</p></div>
       </div>
-      <p class="note center">RAR·ISO·CAB 같은 형식은 Windows 10·11에 들어 있는 libarchive로 읽어서 따로 깔 것이 없어요. 암호 걸린 RAR는 아직 풀 수 없어요.</p>
+      <p class="note center">RAR은 솔리드·RAR5·나눠진 RAR(part1.rar)·암호 걸린 RAR까지 집사에 들어 있는 RAR 도우미로 풀어요. ISO·CAB 같은 형식은 Windows 10·11에 들어 있는 libarchive로 읽어서 따로 깔 것이 없어요.</p>
     </div>
   </section>
 
@@ -163,7 +163,7 @@ Zipsa.exe a report.zip ./report --preset mail</pre>
         <details><summary>알집·반디집과 함께 써도 되나요?</summary><p>네. 집사는 기본 압축 프로그램을 몰래 바꾸지 않아요. 오른쪽 클릭 메뉴에 「집사로 풀기」「집사로 압축」이 따로 생기고, 기본 앱으로 쓰고 싶으면 집사 메뉴의 「기본 압축 프로그램으로 정하기」에서 고르면 돼요.</p></details>
         <details><summary>Windows 11에서 오른쪽 클릭 메뉴가 안 보여요.</summary><p>Windows 11은 프로그램 메뉴를 「더 많은 옵션 표시」(Shift+F10) 안에 넣어요. 그 안에 「집사로 풀기」「집사로 압축」이 있어요.</p></details>
         <details><summary>처음 실행할 때 「Windows의 PC 보호」 창이 떠요.</summary><p>아직 코드 서명 인증서가 없어서 뜨는 안내예요. 「추가 정보 → 실행」을 누르면 돼요. 받은 파일이 맞는지는 다운로드 페이지의 SHA-256 값으로 확인할 수 있어요.</p></details>
-        <details><summary>암호 걸린 압축 파일도 풀 수 있나요?</summary><p>ZIP(ZipCrypto·AES)과 7Z 암호 파일은 풀 수 있어요. 암호 걸린 RAR는 아직 지원하지 않아요.</p></details>
+        <details><summary>암호 걸린 압축 파일도 풀 수 있나요?</summary><p>ZIP(ZipCrypto·AES), 7Z, RAR 암호 파일을 풀 수 있어요.</p></details>
         <details><summary>Zstandard ZIP은 어디서 열리나요?</summary><p>집사와 최신 7-Zip 등에서 열려요. 받는 사람이 무엇을 쓰는지 모르면 기본값(Deflate)을 쓰세요. 기본값은 Windows 탐색기에서도 바로 열려요.</p></details>
         <details><summary>내 파일을 어딘가로 보내나요?</summary><p>아니요. 압축·검사는 모두 내 PC 안에서 해요. 인터넷 연결은 업데이트 확인(GitHub)뿐이고 설정에서 끌 수 있어요.</p></details>
       </div>

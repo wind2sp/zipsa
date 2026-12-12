@@ -31,10 +31,23 @@ def zip_only() -> None:
     sys.exit(r.returncode)
 
 
+def build_rar_helper() -> Path:
+    """RAR 도우미 zipsa-rar(.exe)를 Go로 빌드 (rarhelper/, rardecode BSD-2). Go 1.26+ 필요."""
+    go = shutil.which("go")
+    if not go:
+        sys.exit("build: Go is required to build the RAR helper (https://go.dev/dl/)")
+    out = HERE / "bin" / ("zipsa-rar" + ("" if IS_MAC else ".exe"))
+    out.parent.mkdir(exist_ok=True)
+    subprocess.run([go, "build", "-trimpath", "-ldflags", "-s -w", "-o", str(out), "."],
+                   check=True, cwd=HERE / "rarhelper", creationflags=NOWIN)
+    return out
+
+
 def main():
     if "--zip-only" in sys.argv[1:]:
         zip_only()
     subprocess.run([sys.executable, str(HERE / "assets" / "make_icon.py")], check=True, creationflags=NOWIN)
+    rar_helper = build_rar_helper()
     excludes = ["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
                 "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtCharts", "PySide6.QtDataVisualization",
                 "PySide6.QtPdf", "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtBluetooth", "PySide6.QtPositioning",
@@ -51,6 +64,7 @@ def main():
     for n in LEGAL:                                                           # 라이선스 (앱 안에도, 서명 전에 넣음)
         cmd += data(HERE / n, ".")
     cmd += data(HERE / "licenses", "licenses")                                # 함께 배포하는 오픈소스의 라이선스 원문
+    cmd += ["--add-binary", f"{rar_helper}{SEP}bin"]                          # RAR 도우미 (솔리드·암호·나눠진 RAR)
     if IS_MAC:
         cmd += ["--osx-bundle-identifier", "com.ninerow.zipsa"]
     else:

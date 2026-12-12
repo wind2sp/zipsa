@@ -10,6 +10,7 @@ from __future__ import annotations
 import bz2
 import gzip
 import io
+import json
 import lzma
 import os
 import re
@@ -187,6 +188,8 @@ def open_archive(path: str | Path, password: str | None = None) -> "Reader":
             if kind == "compressed":
                 return SingleReader(path)
             raise
+    if kind == "rar" and rar_helper():
+        return RarReader(path, password)
     return libarchive_reader(path, password)
 
 
@@ -207,6 +210,10 @@ class Reader:
     @property
     def total_size(self) -> int:
         return sum(max(e.size, 0) for e in self.entries if not e.is_dir)
+
+    def check_password(self) -> bool:
+        """형식별로 덮어쓴다. 기본은 확인할 방법이 없으면 맞다고 본다(풀 때 틀리면 그때 알린다)."""
+        return True
 
     def name_encoding(self) -> str:
         encs = {e.encoding for e in self.entries if e.encoding not in ("", "ascii", "utf-8")}
@@ -956,6 +963,170 @@ def libarchive_reader(path: Path, password: str | None = None) -> Reader:
     if ArchiveintReader.available():
         return ArchiveintReader(path, password)
     return LibarchiveReader(path)
+
+
+# ---------------------------------------------------------------- RAR (도우미 zipsa-rar.exe = rardecode, BSD-2)
+def rar_helper() -> str | None:
+    """빌드한 exe 안(_internal/bin) 또는 소스 폴더(bin/)의 zipsa-rar.exe."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+    p = base / "bin" / ("zipsa-rar.exe" if sys.platform == "win32" else "zipsa-rar")
+    return str(p) if p.is_file() else None
+
+
+def _rar_error(code: int, err: str) -> Exception:
+    if code == 2:
+        return PasswordRequired()
+    if code == 3:
+        return WrongPassword()
+    if code == 4:
+        return ArchiveError("damaged archive (checksum error): " + err)
+    return ArchiveError(err or "rar helper failed")
+
+
+class RarReader(Reader):
+    """RAR 1.5~5 (솔리드·나눠진 RAR·비밀번호 포함) — Windows 내장 라이브러리가 못 여는 솔리드 RAR4도 읽는다."""
+    kind = "rar"
+
+    def __init__(self, path: Path, password: str | None = None):
+        super().__init__(path)
+        self.helper = rar_helper()
+        if not self.helper:
+            raise ArchiveError("zipsa-rar helper is missing")
+        self.password = password
+        self.archive_size = sum(p.stat().st_size for p in (_rar_volumes(path) or [path]))
+        out = self._run(["list", str(path)])
+        for line in out.splitlines():
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            raw = d["name"]
+            nm = names.nfc(raw).replace("\\", "/").rstrip("/")
+            if not nm or nm in (".", ".."):
+                continue
+            self.entries.append(Entry(nm, d["size"] if not d["dir"] else 0, 0, d["dir"],
+                                      float(d["mtime"]) if d["mtime"] > 0 else None, d["enc"], raw, "utf-8", d["i"]))
+        tot = sum(max(e.size, 0) for e in self.entries) or 1
+        for e in self.entries:
+            e.csize = int(self.archive_size * max(e.size, 0) / tot)
+
+    def _error(self, code: int, err: str) -> Exception:
+        # RAR4에는 비밀번호 확인 값이 없어서, 틀린 비밀번호는 머리글·내용 체크섬 오류로만 드러난다
+        if self.password and code in (1, 4) and ("crc" in err.lower() or "checksum" in err.lower()):
+            return WrongPassword()
+        return _rar_error(code, err)
+
+    def _run(self, args: list[str]) -> str:
+        r = subprocess.run([self.helper, *args], input=(self.password or "").encode("utf-8"),
+                           capture_output=True, creationflags=NOWIN, timeout=3600)
+        if r.returncode != 0:
+            raise self._error(r.returncode, r.stderr.decode("utf-8", "replace").strip())
+        return r.stdout.decode("utf-8", "replace")
+
+    def check_password(self) -> bool:
+        """암호 걸린 항목 중 가장 작은 것을 끝까지 풀어 본다(체크섬이 맞아야 맞는 비밀번호)."""
+        enc = [e for e in self.entries if e.encrypted and not e.is_dir]
+        if not enc:
+            return True
+        e = min(enc, key=lambda x: max(x.size, 0))
+        try:
+            self._run(["cat", str(self.path), str(e.ref)])
+            return True
+        except (WrongPassword, PasswordRequired):
+            return False
+
+    def open_entry(self, e: Entry):
+        """미리 보기·두 번 눌러 열기: 도우미가 표준 출력으로 내보내는 내용을 읽는다."""
+        p = subprocess.Popen([self.helper, "cat", str(self.path), str(e.ref)], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
+        p.stdin.write((self.password or "").encode("utf-8"))
+        p.stdin.close()
+        return _ProcStream(p, self._error)
+
+    def extract(self, pairs, progress=None, cancel=None, conflict="rename"):
+        jobs, written = [], []
+        total = sum(max(e.size, 0) for e, _ in pairs if not e.is_dir)
+        for e, target in pairs:
+            if e.is_dir:
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            t = _resolve_conflict(target, conflict)
+            if t is not None:
+                jobs.append((e, t))
+        if not jobs:
+            return written
+        by_index = {e.ref: (e, t) for e, t in jobs}
+        fd, job_file = tempfile.mkstemp(prefix="zipsa-rar-", suffix=".json")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump([{"i": e.ref, "path": str(t)} for e, t in jobs], f, ensure_ascii=False)
+        p = subprocess.Popen([self.helper, "extract", str(self.path), job_file], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
+        try:
+            p.stdin.write((self.password or "").encode("utf-8"))
+            p.stdin.close()
+            name = ""
+            for line in p.stdout:
+                if cancel and cancel():
+                    p.kill()
+                    raise Cancelled()
+                kind, _, val = line.decode("ascii", "replace").strip().partition(" ")
+                if kind == "p" and progress:
+                    progress(min(int(val), total or int(val)), total, name)
+                elif kind == "f":
+                    e, t = by_index[int(val)]
+                    written.append(t)
+                    name = e.name
+            err = p.stderr.read().decode("utf-8", "replace").strip()
+            code = p.wait()
+            if code != 0:
+                raise self._error(code, err)
+        except BaseException:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            for _, t in jobs:                       # 쓰다 만 파일 정리
+                Path(str(t) + ".zipsa-part").unlink(missing_ok=True)
+            raise
+        finally:
+            Path(job_file).unlink(missing_ok=True)
+        return written
+
+
+class _ProcStream(io.RawIOBase):
+    def __init__(self, p: subprocess.Popen, on_error=_rar_error):
+        self.p = p
+        self.on_error = on_error
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        data = self.p.stdout.read(len(b))
+        if not data:
+            code = self.p.wait()
+            if code != 0:
+                raise self.on_error(code, self.p.stderr.read().decode("utf-8", "replace").strip())
+            return 0
+        b[:len(data)] = data
+        return len(data)
+
+    def close(self):
+        if not self.closed and self.p.poll() is None:
+            self.p.kill()
+            self.p.wait()
+        super().close()
+
+
+def _rar_volumes(path: Path) -> list[Path]:
+    """name.part1.rar, name.part2.rar … (RAR이 스스로 나눈 파일)."""
+    m = re.match(r"(?i)^(.*)\.part(\d+)\.rar$", path.name)
+    if not m:
+        return []
+    width = len(m.group(2))
+    out, i = [], 1
+    while (p := path.with_name(f"{m.group(1)}.part{i:0{width}d}.rar")).is_file():
+        out.append(p)
+        i += 1
+    return out
 
 
 # ---------------------------------------------------------------- 풀기 계획
