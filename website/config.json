@@ -1,0 +1,22 @@
+{
+  "version": "0.1.3",
+  "releaseDate": "2026-12-12",
+  "public": true,
+  "repoUrl": "https://github.com/wind2sp/zipsa",
+  "releaseUrl": "https://github.com/wind2sp/zipsa/releases/latest",
+  "copyright": "© 2026 NINEROW partners Co., Ltd. (나인로우파트너스(주)) and Zipsa contributors · wind2sp@9rowpar.com",
+  "downloads": {
+    "setup": {
+      "url": "https://github.com/wind2sp/zipsa/releases/latest/download/Zipsa-win64-setup.exe",
+      "fileName": "Zipsa-win64-setup.exe",
+      "size": "25.9 MB",
+      "sha256": "ef81864dda022dcb3e569d246b76617c2aa6ad112f00dc8c4dc92ab0b735a16f"
+    },
+    "win": {
+      "url": "https://github.com/wind2sp/zipsa/releases/latest/download/Zipsa-win64.zip",
+      "fileName": "Zipsa-win64.zip",
+      "size": "35.0 MB",
+      "sha256": "ecc8b6b5424251ecc95ddd0d6c6aa58795ca25f62a9d49aab48a24816c3805bf"
+    }
+  }
+}
