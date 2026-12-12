@@ -1,0 +1,4 @@
+{"ko": ["'압축 파일 이름의 폴더에 풀기'에서 압축 파일 안이 폴더 하나로 싸여 있으면, 폴더가 겹치지 않고 내용이 바로 나와요."],
+ "en": ["'Extract to a folder named after the archive' no longer nests folders when everything in the archive sits inside one folder."],
+ "ja": ["「圧縮ファイル名のフォルダーに展開」で、中身がひとつのフォルダーに入っているとき、フォルダーが二重にならず中身がそのまま出ます。"],
+ "zh": ["“解压到以压缩文件命名的文件夹”时，如果压缩包内容都装在一个文件夹里，不再出现文件夹套文件夹，内容直接放进去。"]}

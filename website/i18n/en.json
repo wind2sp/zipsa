@@ -50,7 +50,7 @@
       "estimate": { "h": "Size before you compress", "p": "See how small it gets and how long it takes before you start. With many photos or videos, Zipsa suggests a faster option." },
       "password": { "h": "AES-256 passwords", "p": "Protect ZIP and 7Z archives; 7Z can hide the file names too. Password-protected ZIP and 7Z open right away." },
       "menu": { "h": "Right-click in File Explorer", "p": "\"Extract here\", \"Compress to ZIP now\" and \"Smallest 7Z\" in one right-click. Several selected files go into one archive." },
-      "smart": { "h": "Smart extract", "p": "One folder inside? Extracted as is. Many items? They go into a new folder, so your desktop stays tidy." },
+      "smart": { "h": "No folder-in-a-folder", "p": "When everything in an archive sits inside one folder, Zipsa takes out just the contents instead of making “report/report/…”. Loose files go into a new folder, so your desktop stays tidy." },
       "verify": { "h": "Tested when done", "p": "After compressing, Zipsa reopens and reads the new archive to the end and tells you if anything is wrong." },
       "noads": { "h": "No ads, no tracking", "p": "No usage data is sent. The only connection is the update check (GitHub), and you can turn it off." }
     },
@@ -121,7 +121,7 @@
     "notice": "We are finishing the first version. Once it is out, you can download it right here.",
     "viewRelease": "See what's new on the GitHub release page",
     "first": { "h": "First install", "steps": ["Download and run the installer.", "If \"Windows protected your PC\" appears, click \"More info → Run anyway\" (Zipsa is not code-signed yet).", "Click \"Install\" and you're done. Try right-clicking an archive."] },
-    "menu": { "h": "Right-click menu", "p": "Archives get \"Extract with Zipsa ▸ Extract here · Extract to folder · Open with Zipsa · Safety check\"; all files and folders get \"Compress with Zipsa ▸ Compress to ZIP now · Compress… · Smallest 7Z\". On Windows 11 they are under \"Show more options\"." },
+    "menu": { "h": "Right-click menu", "p": "Archives get \"Extract with Zipsa ▸ Extract here (smart) · Extract here as is · Extract to folder · Open with Zipsa · Safety check\"; all files and folders get \"Compress with Zipsa ▸ Compress to ZIP now · Compress… · Smallest 7Z\". On Windows 11 they are under \"Show more options\"." },
     "auto": { "h": "Automatic updates", "p": "Zipsa checks for a new version at launch and once a day, shows what changed and asks first. A download is used only after its size, SHA-256 and self-test pass. You can turn this off." },
     "req": { "h": "Requirements", "items": ["Windows 10 (1803 or later) · Windows 11, 64-bit", "About 70 MB of disk space", "ISO and CAB reading uses a component built into Windows"] },
     "hash": { "h": "Verify the download", "p": "Run <code>Get-FileHash file-name</code> in PowerShell and compare it with the SHA-256 value above." },
