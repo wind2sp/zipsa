@@ -8,7 +8,7 @@
     "ogImageAlt": "Zipsa icon and the words 'A free archiver with no ads'",
     "nav": { "features": "Features", "safety": "Safe extract", "formats": "Formats", "faq": "FAQ", "download": "Download" },
     "footer": {
-      "tagline": "A free, open-source archiver with no ads. File names never break, and risky files are flagged before you unzip.",
+      "tagline": "A free, open-source archiver with no ads. Garbled file names are fixed, and risky files are flagged before you unzip.",
       "exploreH": "Explore",
       "projectH": "Project",
       "repoOff": "Source code (coming soon)", "repoOn": "Source code on GitHub",
@@ -24,7 +24,7 @@
     "title": "Zipsa — a free archiver with no ads (ZIP · 7Z · RAR)",
     "description": "A free, open-source archiver with no ads. Fixes broken file names and flags fake extensions, executables and zip bombs before you unzip. Splits for email, messengers or USB, with AES-256 passwords.",
     "eyebrow": "Free · Open source · No ads",
-    "h1": "Compress quietly.<br>Extract safely.",
+    "h1": "A free archiver<br>with no ads",
     "lead": "Zipsa is a free archiver with no ads. It repairs garbled file names and tells you before extracting when an archive hides something risky.",
     "ctaDownload": "Free download",
     "ctaGithub": "View on GitHub",
@@ -42,8 +42,8 @@
       "a3": "Before extracting, Zipsa finds double extensions, executables and password-hidden programs, and can leave them out."
     },
     "feat": {
-      "h2": "Everyday archiving, done better",
-      "p": "Works the way you expect from an archiver, plus things others never had.",
+      "h2": "What Zipsa does",
+      "p": "It works like other archivers, plus a safety check before extracting, file-name repair and splitting for where you send it.",
       "safe": { "h": "Safe extract", "p": "Flags fake extensions, programs and scripts, paths that escape the folder, and zip bombs before extracting." },
       "names": { "h": "Readable names", "p": "Detects the name encoding and rejoins decomposed macOS names. New archives store names that read correctly on every OS." },
       "send": { "h": "Send-ready splitting", "p": "Pick email, messenger or USB and Zipsa splits to fit. Email parts each open on their own." },
@@ -98,7 +98,7 @@
         { "q": "Does Zipsa send my files anywhere?", "a": "No. Compressing and checking happen entirely on your PC. The only connection is the update check (GitHub), which you can turn off." }
       ]
     },
-    "last": { "h2": "Switch to an archiver without ads", "p": "Installs in a minute, no administrator rights needed. If you like it, a star on GitHub helps a lot." }
+    "last": { "h2": "Get Zipsa", "p": "Installs in about a minute. No administrator rights needed." }
   },
   "dl": {
     "title": "Download Zipsa — a free archiver with no ads",
