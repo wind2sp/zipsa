@@ -164,6 +164,9 @@ def test_estimate_and_libarchive():
             r.extract(pairs)
             r.close()
             assert (d / "la" / "자료" / "보고서.txt").is_file()
+        import ctypes
+        print("  archiveint.dll:", engine.ArchiveintReader.available(), "| ANSI code page:",
+              ctypes.windll.kernel32.GetACP() if os.name == "nt" else "-")
         if engine.ArchiveintReader.available():      # 내장 DLL: 시스템 언어와 상관없이 한글 이름
             for fmt, method in (("zip", "deflate"), ("7z", "lzma2"), ("tar.xz", "")):
                 arc = engine.create([src], d / f"ai.{fmt}", engine.CreateOptions(fmt, method or "deflate", 6))[0]
