@@ -78,6 +78,7 @@ def _delete_value(root, path: str, name: str):
 
 def _cascade(root, base: str, title: str, icon: str, verbs: list[tuple[str, str, str]]):
     _set(root, base, {"MUIVerb": title, "Icon": icon, "SubCommands": "", "MultiSelectModel": "Player"})
+    _delete_tree(root, base + "\\shell")      # 예전 버전의 하위 항목(번호가 바뀐 것)을 남기지 않게
     for key, label, cmd in verbs:
         _set(root, f"{base}\\shell\\{key}", {"MUIVerb": label, "MultiSelectModel": "Player"})
         _set(root, f"{base}\\shell\\{key}\\command", {"": cmd})
@@ -109,9 +110,10 @@ def register() -> None:
     for ext in ARCHIVE_EXTS:
         _cascade(H, rf"{BASE}\SystemFileAssociations\{ext}\shell\Zipsa.Extract", tr("shell.extract_menu"), icon, [
             ("1here", tr("shell.extract_here"), f'{q} --extract-here "%1"'),
-            ("2folder", tr("shell.extract_folder"), f'{q} --extract-folder "%1"'),
-            ("3open", tr("shell.open"), f'{q} "%1"'),
-            ("4check", tr("shell.check"), f'{q} --check "%1"'),
+            ("2exact", tr("shell.extract_exact"), f'{q} --extract-exact "%1"'),
+            ("3folder", tr("shell.extract_folder"), f'{q} --extract-folder "%1"'),
+            ("4open", tr("shell.open"), f'{q} "%1"'),
+            ("5check", tr("shell.check"), f'{q} --check "%1"'),
         ])
         _set(H, rf"{BASE}\{ext}\OpenWithProgids", {PROGID: None})
         _set(H, rf"{BASE}\Applications\Zipsa.exe\SupportedTypes", {ext: ""})

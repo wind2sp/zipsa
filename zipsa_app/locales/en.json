@@ -221,6 +221,7 @@
   "shell.smallest": "Compress to smallest 7Z",
   "shell.extract_menu": "Extract with Zipsa",
   "shell.extract_here": "Extract here (smart)",
+  "shell.extract_exact": "Extract here as is (no new folder)",
   "shell.extract_folder": "Extract to a folder named after the archive",
   "shell.open": "Open with Zipsa",
   "shell.check": "Safety check",

@@ -401,6 +401,31 @@ app.exec()
     assert "ERRS 0 " in out.stdout, out.stdout + out.stderr
 
 
+def test_extract_verbs_modes():
+    """탐색기 풀기 메뉴: 여기에(설정 따름)·그대로(here)·이름 폴더(folder). 메뉴 등록 목록과 명령 처리가 맞는지."""
+    code = r"""
+import sys, os, tempfile, pathlib
+os.environ["APPDATA"] = tempfile.mkdtemp()
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from zipsa_app import common
+common.CONFIG_DIR = pathlib.Path(os.environ["APPDATA"]) / "Zipsa"
+from zipsa_app import app as za
+a = za.ZipsaApp(app)
+got = []
+a.extract_flow = lambda path, dest, mode, *x, **k: got.append(mode)
+for v in ("--extract-here", "--extract-exact", "--extract-folder"):
+    a.handle([v, "C:/x/t.zip"])
+print("MODES", ",".join(got), flush=True)
+os._exit(0)
+"""
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", cwd=ROOT, timeout=60)
+    assert "MODES smart,here,folder" in out.stdout, out.stdout + out.stderr
+    src = (ROOT / "zipsa_app" / "shell.py").read_text("utf-8")
+    assert "--extract-exact" in src and '_delete_tree(root, base + "\\\\shell")' in src
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):

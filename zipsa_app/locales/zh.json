@@ -221,6 +221,7 @@
   "shell.smallest": "压缩为最小的7Z",
   "shell.extract_menu": "用Zipsa解压",
   "shell.extract_here": "解压到当前文件夹（智能）",
+  "shell.extract_exact": "原样解压到当前文件夹",
   "shell.extract_folder": "解压到以压缩文件命名的文件夹",
   "shell.open": "用Zipsa打开",
   "shell.check": "安全检查",

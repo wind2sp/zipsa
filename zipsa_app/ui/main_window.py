@@ -474,7 +474,7 @@ class MainWindow(QMainWindow):
         self.reader = r
         p = r.path
         self.stack.setCurrentWidget(self.view)
-        self.setWindowTitle(f"{p.name} · {tr('app.name')}")
+        self.setWindowTitle(f"{p.name} · {tr('app.brand')}")
         self._remember(p)
         self.a_title.setText(p.name)
         self._preview_state("empty")

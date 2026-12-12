@@ -225,6 +225,9 @@ class ZipsaApp(QObject):
         if verb == "--extract-here":
             for p in paths:
                 self.extract_flow(Path(p), Path(p).parent, mode)
+        elif verb == "--extract-exact":                 # 폴더를 만들지 않고 그 자리에 그대로
+            for p in paths:
+                self.extract_flow(Path(p), Path(p).parent, "here")
         elif verb == "--extract-folder":
             for p in paths:
                 self.extract_flow(Path(p), Path(p).parent, "folder")

@@ -3,6 +3,7 @@
   Zipsa.exe                         창 열기
   Zipsa.exe <압축 파일>              압축 파일 열기
   Zipsa.exe --extract-here <파일>    탐색기 메뉴: 여기에 풀기 (똑똑하게)
+  Zipsa.exe --extract-exact <파일>   탐색기 메뉴: 현재 폴더에 그대로 풀기 (폴더를 만들지 않음)
   Zipsa.exe --extract-folder <파일>  탐색기 메뉴: 이름 폴더에 풀기
   Zipsa.exe --compress-zip|--compress-7z|--compress-dialog <파일…>
   Zipsa.exe --check <파일>           안심 검사 창

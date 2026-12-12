@@ -1,0 +1,4 @@
+{"ko": ["화면을 새로 다듬고 아이콘을 나비넥타이와 지퍼 그림으로 바꿨어요. 처음 화면에 최근에 연 압축 파일이 보여요.", "탐색기 오른쪽 클릭에 '현재 폴더에 그대로 풀기'를 더했어요(폴더를 만들지 않음).", "여러 파일을 골라 압축할 때 창이 여러 개 뜨던 문제를 고쳤어요.", "제거한 뒤에도 오른쪽 클릭 메뉴가 남던 문제와 '설치된 앱'의 버전 표시를 고쳤어요."],
+ "en": ["A refreshed look and a new bow-tie-and-zipper icon. Home now lists recently opened archives.", "New File Explorer item: 'Extract here as is' (no new folder).", "Selecting several files and choosing Compress no longer opens a window per file.", "Uninstalling now removes the right-click menu; the installed version shown in Settings stays correct."],
+ "ja": ["画面を一新し、アイコンを蝶ネクタイとファスナーの絵にしました。ホームに最近開いた圧縮ファイルを表示します。", "エクスプローラーの右クリックに「このフォルダーにそのまま展開」を追加しました（フォルダーを作りません）。", "複数のファイルを選んで圧縮すると、ウィンドウがファイルの数だけ開く問題を直しました。", "アンインストール後に右クリックメニューが残る問題と、「インストールされているアプリ」のバージョン表示を直しました。"],
+ "zh": ["界面全新调整，图标换成领结和拉链。首页会显示最近打开的压缩包。", "资源管理器右键新增“原样解压到当前文件夹”（不新建文件夹）。", "修复选中多个文件压缩时每个文件各弹出一个窗口的问题。", "修复卸载后右键菜单残留，以及“已安装的应用”中版本号不更新的问题。"]}

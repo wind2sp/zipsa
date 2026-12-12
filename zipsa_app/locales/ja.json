@@ -221,6 +221,7 @@
   "shell.smallest": "最小サイズの7Zに圧縮",
   "shell.extract_menu": "Zipsaで展開",
   "shell.extract_here": "ここに展開（スマート）",
+  "shell.extract_exact": "このフォルダーにそのまま展開",
   "shell.extract_folder": "圧縮ファイル名のフォルダーに展開",
   "shell.open": "Zipsaで開く",
   "shell.check": "安全チェック",

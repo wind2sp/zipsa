@@ -221,6 +221,7 @@
   "shell.smallest": "7Z로 가장 작게 압축",
   "shell.extract_menu": "집사로 풀기",
   "shell.extract_here": "여기에 풀기 (똑똑하게)",
+  "shell.extract_exact": "현재 폴더에 그대로 풀기",
   "shell.extract_folder": "압축 파일 이름의 폴더에 풀기",
   "shell.open": "집사로 열기",
   "shell.check": "안심 검사",
