@@ -401,6 +401,41 @@ app.exec()
     assert "ERRS 0 " in out.stdout, out.stdout + out.stderr
 
 
+def test_folder_mode_unwraps_single_folder():
+    """이름 폴더로 풀 때, 안이 폴더 하나로 싸여 있으면 겹치지 않게 내용만 넣는다."""
+    def tree(p: Path):
+        return sorted(str(x.relative_to(p)).replace("\\", "/") for x in p.rglob("*"))
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        cases = {
+            "받은자료.zip": {"받은자료/계약서.txt": "a", "받은자료/첨부/사진.txt": "b"},   # 같은 이름 폴더
+            "보고.zip": {"2026 보고서/본문.txt": "a", "2026 보고서/표/1.csv": "b"},     # 다른 이름 폴더
+            "여럿.zip": {"a.txt": "a", "폴더/b.txt": "b"},                              # 맨 위가 여럿
+            "하나.zip": {"문서.txt": "a"},                                              # 파일 하나
+        }
+        for zname, files in cases.items():
+            z = d / zname
+            with zipfile.ZipFile(z, "w") as zf:
+                for n, t in files.items():
+                    zf.writestr(n, t)
+        out = {}
+        for mode in ("folder", "smart", "here"):
+            for zname in cases:
+                dest = d / mode / zname
+                dest.mkdir(parents=True)
+                engine.extract_all(d / zname, dest, mode=mode)
+                out[mode, zname] = tree(dest)
+        assert out["folder", "받은자료.zip"] == ["받은자료", "받은자료/계약서.txt", "받은자료/첨부", "받은자료/첨부/사진.txt"]
+        assert out["folder", "보고.zip"] == ["보고", "보고/본문.txt", "보고/표", "보고/표/1.csv"]
+        assert out["folder", "여럿.zip"] == ["여럿", "여럿/a.txt", "여럿/폴더", "여럿/폴더/b.txt"]
+        assert out["folder", "하나.zip"] == ["하나", "하나/문서.txt"]
+        # 똑똑하게: 폴더 하나면 그 폴더 그대로, 여럿이면 이름 폴더 (바뀌지 않음)
+        assert out["smart", "보고.zip"][0] == "2026 보고서"
+        assert out["smart", "여럿.zip"][0] == "여럿"
+        # 그대로: 껍데기 폴더도 그대로 둠 (바뀌지 않음)
+        assert out["here", "받은자료.zip"][0] == "받은자료" and "받은자료/첨부/사진.txt" in out["here", "받은자료.zip"]
+
+
 def test_extract_verbs_modes():
     """탐색기 풀기 메뉴: 여기에(설정 따름)·그대로(here)·이름 폴더(folder). 메뉴 등록 목록과 명령 처리가 맞는지."""
     code = r"""

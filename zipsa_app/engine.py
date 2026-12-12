@@ -1262,11 +1262,18 @@ def archive_stem(path: Path) -> str:
 
 def plan_extract(reader: Reader, dest_root: Path, mode: str = "smart", skip_junk: bool = True,
                  exclude: set[str] | None = None, only: list[Entry] | None = None) -> tuple[Path, list[tuple[Entry, Path]]]:
-    """mode: smart(폴더가 하나면 그대로, 여럿이면 새 폴더) · folder(늘 새 폴더) · here(그대로)."""
+    """mode: smart(폴더가 하나면 그대로, 여럿이면 새 폴더) · folder(늘 새 폴더) · here(그대로).
+    folder: 압축 파일 안이 폴더 하나로 싸여 있으면 그 껍데기 폴더는 빼고 내용만 새 폴더에 넣는다
+    (받은자료.zip → 받은자료/받은자료/… 처럼 겹치지 않게)."""
     exclude = exclude or set()
     items = [e for e in (only if only is not None else reader.entries)
              if not (skip_junk and names.is_junk(e.name)) and e.name not in exclude]
     tops = top_level(items)
+    strip = ""
+    if mode == "folder" and only is None and len(tops) == 1:
+        top = next(iter(tops))
+        if any(e.name.startswith(top + "/") and e.name.rstrip("/") != top for e in items):
+            strip = top + "/"
     if mode == "here":
         base = dest_root
     elif mode == "smart" and len(tops) == 1 and (
@@ -1279,7 +1286,10 @@ def plan_extract(reader: Reader, dest_root: Path, mode: str = "smart", skip_junk
     pairs = []
     root = os.path.normcase(os.path.abspath(base))
     for e in items:
-        parts = names.safe_parts(e.name)       # ..·드라이브·금지 문자는 여기서 이미 걸러진다
+        name = e.name[len(strip):] if strip and e.name.startswith(strip) else e.name
+        if strip and e.name.rstrip("/") == strip.rstrip("/"):
+            continue                    # 빼낸 껍데기 폴더 자체
+        parts = names.safe_parts(name)         # ..·드라이브·금지 문자는 여기서 이미 걸러진다
         if not parts:
             continue
         t = base.joinpath(*parts)
