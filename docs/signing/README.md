@@ -15,7 +15,10 @@ Windows SmartScreen 경고를 줄이기 위해 SignPath Foundation의 무료 오
 
 ## 진행 상황
 
-- 2026-12-13 signpath.org/apply 신청서 제출 ("Form submitted" 확인). 답장 메일 기다리는 중.
+- 2026-12-13 signpath.org/apply 신청서 제출 ("Form submitted" 확인).
+- 2026-12-13 **보류(거절) 답장.** 이유: 아직 외부 신호가 부족함(별·포크·기여자, 외부 글·Reddit·YouTube 같은 독립된 언급, 꾸준한 활동).
+  품질 문제는 아니고, 알려진 뒤에 다시 신청하면 다시 검토해 준다고 함. 바로 쓰려면 유료 구독(docs.signpath.io/change-subscription).
+  → 다시 신청할 때는 블로그 글(고요노트 No.21·뚜비's 개발) 주소, 다운로드 수, 별 수를 신청서에 함께 적는다.
 
 ## 대표님이 하실 일
 
