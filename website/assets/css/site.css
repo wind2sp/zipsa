@@ -88,7 +88,21 @@ section.band { background: var(--band); border-top: 1px solid var(--line); borde
 @media (max-width: 760px) { .pains { grid-template-columns: 1fr; } .pains > div { border-right: 0; border-bottom: 1px solid var(--line); } }
 
 .feats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-.feats > div { padding: 22px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--card); }
+.feats > div { padding: 22px; overflow: hidden; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--card); }
+/* 기능 픽토그램: 먹색 윤곽 + 종이색·연녹색 면 + 녹색 강조 하나 */
+.feats .pic { display: flex; align-items: center; justify-content: center; height: 168px; margin: -22px -22px 22px; background: var(--band); border-bottom: 1px solid var(--line); }
+.feats .pic svg { width: 186px; height: 124px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pic .p, .pic .t1, .pic .n, .pic .o { stroke: var(--text2); stroke-width: 1.5; }
+.pic .p { fill: var(--card); } .pic .t1 { fill: var(--tint); } .pic .n { fill: var(--line); stroke: none; } .pic .o { fill: none; }
+.pic .k { stroke: var(--text2); stroke-width: 1.5; } .pic .t { stroke-width: 1.2; } .pic .k2 { stroke: var(--text2); stroke-width: 2.6; } .pic .k3 { stroke: var(--text2); stroke-width: 3.2; }
+.pic .ak { stroke: var(--accent); stroke-width: 1.8; } .pic .a { fill: var(--accent); } .pic .al { stroke: var(--accent); stroke-width: 1.8; } .pic .b { stroke-width: 2.4; }
+.pic .ah { stroke: var(--accent); stroke-width: 6; } .pic .m { stroke: var(--line); stroke-width: 3; }
+.pic .d { stroke-dasharray: 3.2 2.6; } .pic .d2 { stroke-dasharray: 1 3.5; stroke-width: 1.8; stroke: var(--muted); } .pic .nf { fill: none; stroke: var(--muted); }
+.pic .w { fill: var(--card); } .pic .wl { stroke: var(--card); stroke-width: 2; } .pic .gapl { stroke: var(--band); stroke-width: 6.5; }
+.pic text { stroke: none; text-anchor: middle; font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif; }
+.pic .ga { font-size: 24px; font-weight: 800; fill: var(--accent); } .pic .num { font-size: 9px; font-weight: 700; fill: var(--accent-ink); }
+.pic .adt { font-size: 13px; font-weight: 800; letter-spacing: .6px; fill: var(--muted); } .pic .q { font-size: 11px; font-weight: 800; fill: var(--muted); }
+@media (max-width: 600px) { .feats .pic { height: 150px; } .feats .pic svg { width: 168px; height: 112px; } }
 .feats dt { font-weight: 700; margin-bottom: 6px; }
 .feats dd { margin: 0; color: var(--text2); font-size: 15px; }
 @media (max-width: 900px) { .feats { grid-template-columns: 1fr 1fr; } }
