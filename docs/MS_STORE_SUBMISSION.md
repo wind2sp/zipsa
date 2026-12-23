@@ -6,10 +6,10 @@ Store ID `9P73RW8W1FQV`)를 Store에 올린 순서를 그대로 따르고, 집�
 
 | 항목 | 내용 |
 |---|---|
-| Store 주소 | (공개 뒤 적기) |
-| Store ID | (예약 뒤 적기) |
+| Store 주소 | https://apps.microsoft.com/detail/9P418RVGR1B1 (공개 뒤 열림) |
+| Store ID | `9P418RVGR1B1` (패키지 패밀리 이름 `NinerowPartners.Zipsa_za4jarpcz3e08`) |
 | 계정 종류 | **개인(Individual)** 개발자 계정 — Hushpad와 같은 계정 (게시자 표시 이름 `Ninerow Partners`) |
-| 진행 | 2026-12-23 포장·문구·이미지 준비, 이 PC에서 설치 확인 → 이름 예약·제출은 대표님 |
+| 진행 | 2026-12-23 포장·문구·이미지 준비, 이 PC에서 설치 확인, 같은 날 `Zipsa`·`집사 Zipsa` 이름 예약(석 달 안에 제출해야 예약 유지) |
 | 관련 파일 | `packaging/msix/`(포장), `packaging/msix/store_listing/`(설명·스크린샷·이미지), `zipsa_app/store.py`(Store 모드) |
 
 ---
@@ -39,8 +39,8 @@ Store에서 설치하면 Microsoft가 서명해서 경고가 뜨지 않고, 업�
 
 | Partner Center 항목 | 값 | 넣은 곳 |
 |---|---|---|
-| Package/Identity/Name | (예: `NinerowPartners.Zipsa`) | `store_identity.json`의 `Name` |
-| Package/Identity/Publisher | Hushpad와 같은 계정이면 `CN=3C4CEC5B-227B-4F8F-82D6-8C2BFB2A04AF` | 같은 파일의 `Publisher` |
+| Package/Identity/Name | `NinerowPartners.Zipsa` | `store_identity.json`의 `Name` |
+| Package/Identity/Publisher | `CN=3C4CEC5B-227B-4F8F-82D6-8C2BFB2A04AF` | 같은 파일의 `Publisher` |
 | Package/Properties/PublisherDisplayName | `Ninerow Partners` | 같은 파일의 `PublisherDisplayName` |
 
 값을 넣은 뒤 패키지를 다시 만듭니다.
