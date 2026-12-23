@@ -29,6 +29,9 @@ def run() -> int:
     def assets():
         for n in ("app.ico", "app.png", "app_small.png"):
             assert resource("assets", n).is_file(), n
+        if sys.platform == "win32" and getattr(sys, "frozen", False):     # 탐색기에 등록하는 아이콘
+            from . import shell
+            assert shell.icon_path().endswith(".ico"), shell.icon_path()
         for n in ("ko", "en", "ja", "zh"):
             assert resource("zipsa_app", "locales", f"{n}.json").is_file(), n
 

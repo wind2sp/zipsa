@@ -1,0 +1,4 @@
+{"ko": ["업데이트한 뒤에도 탐색기의 오른쪽 클릭 메뉴와 압축 파일에 예전 아이콘이 한동안 보일 수 있던 문제를 고쳤어요."],
+ "en": ["Fixed an issue where the old icon could still show in the File Explorer right-click menu and on archive files for a while after an update."],
+ "ja": ["更新後もしばらくの間、エクスプローラーの右クリックメニューと圧縮ファイルに以前のアイコンが表示されることがある問題を修正しました。"],
+ "zh": ["修复了更新后一段时间内，资源管理器右键菜单和压缩文件可能仍显示旧图标的问题。"]}

@@ -60,6 +60,14 @@ def main():
            "--name", "Zipsa", "--icon", str(icon)]
     for n in ("app.ico", "app.png", "app_small.png") + (("app.icns",) if IS_MAC else ()):
         cmd += data(HERE / "assets" / n, "assets")
+    if not IS_MAC:                                                            # 탐색기에 등록하는 아이콘 (shell.icon_name)
+        sys.path.insert(0, str(HERE))
+        from zipsa_app.shell import icon_name
+        named = HERE / "build" / "shell_icon" / icon_name(icon.read_bytes())
+        shutil.rmtree(named.parent, ignore_errors=True)
+        named.parent.mkdir(parents=True)
+        shutil.copyfile(icon, named)
+        cmd += data(named, "assets")
     cmd += data(HERE / "zipsa_app" / "locales", "zipsa_app/locales")     # 문구 목록 (ko·en·ja·zh)
     for n in LEGAL:                                                           # 라이선스 (앱 안에도, 서명 전에 넣음)
         cmd += data(HERE / n, ".")

@@ -460,6 +460,7 @@ def run_gui(argv: list[str]) -> int:
     try:
         from . import shell
         shell.sync_install_record()   # '설치된 앱' 목록의 버전을 실제 버전에 맞춤
+        shell.sync_icon()             # 탐색기 메뉴가 지금 아이콘 파일을 가리키게
     except Exception:
         pass
     clean_open_temps()     # 하루 지난 열어 보기용 임시 폴더 정리(지금 열린 파일은 건드리지 않음)

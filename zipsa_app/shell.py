@@ -12,6 +12,7 @@ from __future__ import annotations
 import sys
 
 from . import store
+from .common import resource
 from .i18n import tr
 
 ARCHIVE_EXTS = (".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".xz", ".txz", ".bz2", ".tbz2", ".zst", ".tzst",
@@ -28,6 +29,26 @@ def _exe() -> str:
 def _main_script() -> str:
     from pathlib import Path
     return str(Path(__file__).resolve().parents[1] / "zipsa_main.py")
+
+
+def icon_name(ico_bytes: bytes) -> str:
+    """탐색기에 등록할 아이콘 파일 이름. 탐색기는 아이콘을 파일 경로로 기억해, 같은 경로의 그림만 바뀌면 한동안
+    예전 그림을 보여 준다. 그림이 바뀔 때 이름도 바뀌게 내용의 해시를 붙인다 (build.py가 이 이름으로 넣는다)."""
+    import hashlib
+    return f"app-{hashlib.sha256(ico_bytes).hexdigest()[:8]}.ico"
+
+
+def icon_path() -> str:
+    """메뉴·압축 파일에 쓸 아이콘. 이름에 해시가 붙은 파일이 없으면 exe 안의 아이콘."""
+    if not getattr(sys, "frozen", False):
+        return ""
+    try:
+        p = resource("assets", icon_name(resource("assets", "app.ico").read_bytes()))
+        if p.is_file():
+            return str(p)
+    except OSError:
+        pass
+    return f"{sys.executable},0"
 
 
 def _set(root, path: str, values: dict):
@@ -93,7 +114,7 @@ def register() -> None:
     H = winreg.HKEY_CURRENT_USER
     exe = _exe()
     q = f'"{exe}"'
-    icon = f'{sys.executable},0' if getattr(sys, "frozen", False) else ""
+    icon = icon_path()
     _cascade(H, BASE + r"\*\shell\Zipsa.Compress", tr("shell.compress_menu"), icon, [
         ("1zip", tr("shell.quick_zip"), f'{q} --compress-zip "%1"'),
         ("2dialog", tr("shell.compress_dialog"), f'{q} --compress-dialog "%1"'),
@@ -156,6 +177,24 @@ def sync_install_record() -> bool:
         return False
 
 
+def sync_icon() -> bool:
+    """이 폴더의 집사가 등록해 둔 메뉴가 예전 아이콘 파일을 가리키면 다시 등록한다 (zip판 업데이트 뒤). 고쳤으면 True."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False) or store.IS_PACKAGED:
+        return False
+    import os
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, BASE + r"\*\shell\Zipsa.Compress") as k:
+            cur = str(winreg.QueryValueEx(k, "Icon")[0])
+    except OSError:
+        return False
+    here = os.path.normcase(os.path.dirname(os.path.abspath(sys.executable))) + os.sep
+    if not os.path.normcase(cur).startswith(here) or os.path.normcase(cur) == os.path.normcase(icon_path()):
+        return False                                  # 다른 폴더의 집사가 등록했거나 이미 맞음
+    register()
+    return True
+
+
 def unregister() -> None:
     if sys.platform != "win32" or store.IS_PACKAGED:
         return
@@ -197,6 +236,9 @@ def open_default_apps():
 def _notify():
     try:
         import ctypes
-        ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)   # SHCNE_ASSOCCHANGED
+        notify = ctypes.windll.shell32.SHChangeNotify
+        if getattr(sys, "frozen", False):            # exe 자체의 아이콘도 다시 읽게: SHCNE_UPDATEITEM, SHCNF_PATHW
+            notify(0x00002000, 0x0005, ctypes.c_wchar_p(sys.executable), None)
+        notify(0x08000000, 0, None, None)            # SHCNE_ASSOCCHANGED
     except Exception:
         pass
