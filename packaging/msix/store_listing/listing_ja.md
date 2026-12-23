@@ -66,7 +66,7 @@ Microsoft Storeで最初に公開するバージョンです。ホームペー�
 | screenshots/ja/4-home.png | ドロップするか右クリックから始める |
 
 ## 著作権と商標情報
-英語版と同じ: © 2026 NINEROW partners Co., Ltd. and Zipsa contributors. The Zipsa name and icon are trademarks of NINEROW partners Co., Ltd.
+© 2026 NINEROW partners Co., Ltd. and Zipsa contributors. The Zipsa name and icon are trademarks of NINEROW partners Co., Ltd.
 
 ## 追加のライセンス条項
 GNU General Public License v3.0 or later — https://www.gnu.org/licenses/gpl-3.0.html

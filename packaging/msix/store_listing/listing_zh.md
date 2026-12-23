@@ -66,7 +66,7 @@ Store版不连接互联网，不向任何地方发送文件或使用数据，更
 | screenshots/zh/4-home.png | 拖入文件，或从右键菜单开始 |
 
 ## 版权和商标信息
-与英文版相同：© 2026 NINEROW partners Co., Ltd. and Zipsa contributors. The Zipsa name and icon are trademarks of NINEROW partners Co., Ltd.
+© 2026 NINEROW partners Co., Ltd. and Zipsa contributors. The Zipsa name and icon are trademarks of NINEROW partners Co., Ltd.
 
 ## 附加许可条款
 GNU General Public License v3.0 or later — https://www.gnu.org/licenses/gpl-3.0.html

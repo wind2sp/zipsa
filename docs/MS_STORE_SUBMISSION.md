@@ -9,7 +9,7 @@ Store ID `9P73RW8W1FQV`)를 Store에 올린 순서를 그대로 따르고, 집�
 | Store 주소 | https://apps.microsoft.com/detail/9P418RVGR1B1 (공개 뒤 열림) |
 | Store ID | `9P418RVGR1B1` (패키지 패밀리 이름 `NinerowPartners.Zipsa_za4jarpcz3e08`) |
 | 계정 종류 | **개인(Individual)** 개발자 계정 — Hushpad와 같은 계정 (게시자 표시 이름 `Ninerow Partners`) |
-| 진행 | 2026-12-23 포장·문구·이미지 준비, 이 PC에서 설치 확인, 같은 날 `Zipsa`·`집사 Zipsa` 이름 예약(석 달 안에 제출해야 예약 유지) |
+| 진행 | 2026-12-23 포장·문구·이미지 준비, 이 PC에서 설치 확인, `Zipsa`·`집사 Zipsa` 이름 예약, 같은 날 제출 1(0.1.5) **인증을 위해 제출** → 심사 중 |
 | 관련 파일 | `packaging/msix/`(포장), `packaging/msix/store_listing/`(설명·스크린샷·이미지), `zipsa_app/store.py`(Store 모드) |
 
 ---
@@ -74,8 +74,8 @@ python packaging\msix\make_msix.py
 | 칸 | 값 |
 |---|---|
 | 카테고리 | **유틸리티 및 도구** (Utilities & tools), 하위 범주가 나오면 파일 관리자 |
-| 개인정보에 접근·수집·전송하나요? | **아니요**. Store판은 인터넷에 연결하지 않고(자동 업데이트 꺼짐), 사용자가 고른 파일만 이 PC 안에서 다룸. 그래도 처리방침 URL은 넣음 |
-| 개인정보 처리방침 URL | `https://gdra.mycafe24.com/zipsa/privacy.html` |
+| 개인정보에 접근·수집·전송하나요? | 처음에는 **아니요**로 답함. Store판은 인터넷에 연결하지 않고(자동 업데이트 꺼짐), 사용자가 고른 파일만 이 PC 안에서 다룸 |
+| 개인정보 처리방침 URL | `https://gdra.mycafe24.com/zipsa/privacy.html` — **필수**. 패키지를 올리면 runFullTrust 때문에 답이 "예"로 바뀌고 이 칸이 필수가 됨. 비어 있으면 개요에서 속성이 "미완료"로 돌아감(2026-12-23 겪음) |
 | 웹 사이트 | `https://gdra.mycafe24.com/zipsa/` (처리방침 주소가 들어가 있으면 바꿈 — Hushpad 때 겪음) |
 | 지원 연락처 정보 | `https://github.com/wind2sp/zipsa/issues` |
 | 전화 번호, 주소 | 비워 둠 (Store에 공개됨) |
@@ -134,14 +134,18 @@ Hushpad 때 난 오류(숨은 앱 `AppListEntry="none"` → 헤드리스 앱 허
 |---|---|---|
 | 제품 이름 | ✅ | 한국어 `집사 Zipsa`, 나머지 `Zipsa` (예약한 이름 중에서 고름) |
 | 설명 | ✅ | "설명" 부분 |
-| 이번 버전의 새로운 기능 | | "이번 버전의 새로운 기능" |
+| 이번 버전의 새로운 기능 | | **첫 제출은 비워 둠**(화면 안내가 첫 제출이면 비우라고 함). 다음 버전부터 "이번 버전의 새로운 기능" |
 | 제품 기능 | | 8줄, 칸마다 한 줄 |
 | 스크린샷 | ✅ | `screenshots/{ko,en,ja,zh}/` 4장, 파일 이름 번호 순서 |
 | 스크린샷 설명 | | "스크린샷 설명" 표 |
 | 간단한 설명 | | "간단한 설명" |
-| 검색어 | | 7개 |
+| 검색어 | | 7개. 입력한 글자가 AI 추천 목록과 겹치면 Enter가 먹지 않음 → 끝에 공백을 붙여 입력하고 Enter |
 | 저작권 및 상표 정보, 추가 사용 조건 | | 같은 이름 부분 |
+| 개발자(Developed by) | | 비워 둠 (게시자 이름이 표시됨) |
 | 간단한 제목, 음성 제목, 정렬 제목 | | 비워 둠 (Xbox용) |
+
+Store 목록 언어는 패키지를 올린 뒤에야 나옵니다. 4-4를 먼저 합니다.
+스크린샷은 한 장씩 올라가며 개수가 늘 때까지 몇 초 걸립니다. 기다리지 않고 다시 올리면 같은 그림이 두 번 들어가니, 다 올린 뒤 순서와 개수를 확인합니다.
 
 **이미지 (네 언어 공통, 같은 파일을 네 번)**: `packaging/msix/store_listing/art/`
 
@@ -160,7 +164,7 @@ Hushpad 때 난 오류(숨은 앱 `AppListEntry="none"` → 헤드리스 앱 허
 |---|---|
 | 게시 시점 | 인증을 통과하는 즉시 게시 (기본값) |
 | 제한된 기능이 필요한 이유 (runFullTrust) | 아래 영어 문장 |
-| 인증 참고 사항 (Notes for certification) | 아래 영어 문장 (Hushpad 때는 비웠지만, 집사는 탐색기 메뉴와 위험 경고 창이 있어 미리 적음) |
+| 인증 참고 사항 (Notes for certification) | 아래 영어 문장 (Hushpad 때는 비웠지만, 집사는 탐색기 메뉴와 위험 경고 창이 있어 미리 적음). 이 칸은 제출 옵션 화면에 없고, 왼쪽 메뉴 **Supplemental info › Additional Testing Information**의 Description에 넣고 **Save description** |
 
 runFullTrust 사유:
 
@@ -178,6 +182,9 @@ No account or sign-in. Open the app and drop any .zip, .7z or .rar file on the w
 
 여섯 항목이 모두 "완료"가 되면 **인증을 위해 제출**을 누릅니다. 심사 결과는 메일로 옵니다(Hushpad는 이틀).
 공개되면 제품 ID 화면의 Store ID·URL을 이 문서 맨 위 표에 적습니다.
+
+집사 제출 1은 2026-12-23에 제출했습니다(제출 ID `1152921505702807773`). 제출 직후 뜨는 만족도 설문은 닫아도 됩니다.
+개요 화면의 **인증 취소**(Cancel certification)는 누르지 않습니다.
 
 ## 6. 공개 뒤 GitHub·홈페이지에 알리기 (할 일)
 
