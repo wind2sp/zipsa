@@ -1,6 +1,6 @@
 {
-  "version": "0.1.4",
-  "releaseDate": "2026-12-12",
+  "version": "0.1.5",
+  "releaseDate": "2026-12-23",
   "public": true,
   "repoUrl": "https://github.com/wind2sp/zipsa",
   "releaseUrl": "https://github.com/wind2sp/zipsa/releases/latest",
@@ -9,14 +9,14 @@
     "setup": {
       "url": "https://github.com/wind2sp/zipsa/releases/latest/download/Zipsa-win64-setup.exe",
       "fileName": "Zipsa-win64-setup.exe",
-      "size": "25.9 MB",
-      "sha256": "48a496d96d969e1dae6ac6c307c3fed757afab416b2aa898eab2c3eb9358f4e5"
+      "size": "26.2 MB",
+      "sha256": "4778b62cb513d8f3698bfd40cdf714adb5ebd9fc0de938bd5771c0097fcc1a71"
     },
     "win": {
       "url": "https://github.com/wind2sp/zipsa/releases/latest/download/Zipsa-win64.zip",
       "fileName": "Zipsa-win64.zip",
-      "size": "35.0 MB",
-      "sha256": "9b9a39f5094cdd53c09bbf11e796684271152f203b67f23c782258cd4cb17471"
+      "size": "35.4 MB",
+      "sha256": "3a48d7d6112f0c31cadc8dd72cbe3d1f3deae3a3c9f4dbeca0ce5a6b3d97458c"
     }
   }
 }
