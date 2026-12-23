@@ -431,7 +431,8 @@ class ZipsaApp(QObject):
 
 
 def run_gui(argv: list[str]) -> int:
-    if sys.platform == "win32":
+    from . import store
+    if sys.platform == "win32" and not store.IS_PACKAGED:   # 패키지 앱은 패키지의 앱 ID를 그대로 쓴다
         try:
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("NINEROW.Zipsa")

@@ -1,0 +1,4 @@
+LIBRARY ZipsaShell
+EXPORTS
+    DllCanUnloadNow PRIVATE
+    DllGetClassObject PRIVATE

@@ -97,12 +97,63 @@ def run() -> int:
             r.extract(pairs)
             assert (Path(d) / "out" / "자료" / "한글.txt").read_bytes() == "집사".encode()
 
+    def store_detection():
+        """Store(MSIX) 패키지 실행 감지: 패키지 폴더(WindowsApps) 밖에서 돌면 반드시 False."""
+        from . import store
+        r = store.detect_packaged()
+        assert isinstance(r, bool) and r == store.IS_PACKAGED, (r, store.IS_PACKAGED)
+        exe = Path(sys.executable)
+        in_package_dir = "\\WindowsApps\\" in str(exe) or (exe.parent.parent / "AppxManifest.xml").is_file()
+        if not in_package_dir:
+            assert r is False, "unpackaged run detected as packaged"
+        log.append(f"     packaged={r} {store.aumid()}")
+        if r:
+            assert store.aumid().endswith("!" + store.APP_ID), store.aumid()
+            if getattr(sys, "frozen", False):        # Windows 11 오른쪽 클릭 메뉴 DLL이 패키지에 들어 있는지
+                assert (exe.parent / "ZipsaShell.dll").is_file(), "ZipsaShell.dll missing from package"
+
+    def store_mode():
+        """Store판: GitHub 자동 업데이트를 끄고, HKCU 탐색기 메뉴·연결 프로그램 등록을 하지 않는다."""
+        from . import shell, store, updater
+        saved = store.IS_PACKAGED
+        saved_fns = {n: getattr(shell, n) for n in ("_set", "_delete_tree", "_delete_value")}
+
+        def no_registry(*_a, **_k):
+            raise AssertionError("registry written in Store mode")
+        store.IS_PACKAGED = True
+        try:
+            for n in saved_fns:
+                setattr(shell, n, no_registry)
+            assert updater.supported() is False, "auto-update on in Store mode"
+            shell.register()
+            shell.unregister()
+            assert shell.is_registered() is False
+            assert shell.sync_install_record() is False
+            if "--no-gui" not in sys.argv:
+                os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+                from PySide6.QtCore import QObject
+                from PySide6.QtWidgets import QApplication
+                QApplication.instance() or QApplication(sys.argv[:1])
+                from .ui.update_ui import UpdateController
+                host = QObject()
+                host.cfg = {"update_check": True}
+                uc = UpdateController(host)
+                assert uc.enabled is False and not uc.timer_started(), "update checks scheduled in Store mode"
+                uc.check(manual=True)
+                assert uc._busy is False, "update check ran in Store mode"
+        finally:
+            store.IS_PACKAGED = saved
+            for n, fn in saved_fns.items():
+                setattr(shell, n, fn)
+
     step("assets", assets)
     step("locales", locales)
     step("roundtrip", roundtrip)
     step("hangul", hangul)
     step("safety", safety_check)
     step("rar", rar)
+    step("store detection", store_detection)
+    step("store mode", store_mode)
     if "--no-gui" not in sys.argv:
         step("gui", gui)
     try:

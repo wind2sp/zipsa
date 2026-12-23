@@ -3,6 +3,7 @@
 - 압축 파일:   [집사로 풀기 ▸] 여기에 풀기(똑똑하게) · '<이름>' 폴더에 풀기 · 집사로 열기 · 안심 검사
 - 모든 파일·폴더: [집사로 압축 ▸] '<이름>.zip'으로 바로 압축 · 압축하기…(보내기 맞춤·암호) · 7z로 가장 작게
 - Windows 11에서는 「더 많은 옵션 표시」(Shift+F10) 안에 보인다.
+- Microsoft Store판(패키지)은 이 모듈이 레지스트리를 쓰지 않는다. 메뉴와 연결 프로그램은 패키지 매니페스트가 등록한다(store.py).
 - '연결 프로그램'과 설정 › 기본 앱에서 집사를 고를 수 있게 등록한다(기본 앱을 몰래 바꾸지 않는다).
 여러 파일을 골라 압축하면 탐색기가 파일마다 집사를 하나씩 켠다 → 먼저 켜진 집사가 받아 한 번에 묶는다(app.py).
 """
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import sys
 
+from . import store
 from .i18n import tr
 
 ARCHIVE_EXTS = (".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".xz", ".txz", ".bz2", ".tbz2", ".zst", ".tzst",
@@ -85,7 +87,7 @@ def _cascade(root, base: str, title: str, icon: str, verbs: list[tuple[str, str,
 
 
 def register() -> None:
-    if sys.platform != "win32":
+    if sys.platform != "win32" or store.IS_PACKAGED:     # Store판: 매니페스트가 등록한다
         return
     import winreg
     H = winreg.HKEY_CURRENT_USER
@@ -130,7 +132,7 @@ def sync_install_record() -> bool:
     """설치판이면 '설치된 앱' 목록의 버전(DisplayVersion)을 지금 실행 중인 버전에 맞춘다.
     (0.1.0에서 앱 안 업데이트로 0.1.1을 깔았을 때 목록에 0.1.0이 남은 일이 있어, 앱이 시작할 때 한 번 더 맞춘다.)
     고쳤으면 True."""
-    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+    if sys.platform != "win32" or not getattr(sys, "frozen", False) or store.IS_PACKAGED:
         return False
     import os
     import winreg
@@ -155,7 +157,7 @@ def sync_install_record() -> bool:
 
 
 def unregister() -> None:
-    if sys.platform != "win32":
+    if sys.platform != "win32" or store.IS_PACKAGED:
         return
     import winreg
     H = winreg.HKEY_CURRENT_USER
@@ -172,7 +174,7 @@ def unregister() -> None:
 
 
 def is_registered() -> bool:
-    if sys.platform != "win32":
+    if sys.platform != "win32" or store.IS_PACKAGED:
         return False
     import winreg
     try:
@@ -184,8 +186,10 @@ def is_registered() -> bool:
 
 def open_default_apps():
     import os
+    aumid = store.aumid() if store.IS_PACKAGED else ""
+    uri = f"ms-settings:defaultapps?registeredAUMID={aumid}" if aumid else "ms-settings:defaultapps?registeredAppUser=Zipsa"
     try:
-        os.startfile("ms-settings:defaultapps?registeredAppUser=Zipsa")   # noqa: S606
+        os.startfile(uri)   # noqa: S606
     except OSError:
         pass
 

@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel
 
-from .. import __version__, i18n, updater
+from .. import __version__, i18n, store, updater
 from ..i18n import tr
 from . import icons, theme
 from .widgets import ProgressDialog, _buttons, _dialog_base, _head, _indented, button, label, notice, status_icon
@@ -102,6 +102,10 @@ class UpdateController(QObject):
         self.b.finished.connect(self._on_finished)
         self._prog: ProgressDialog | None = None
         self._cancel = False
+        self._first = True
+        self.enabled = not store.IS_PACKAGED     # Store판은 Store가 업데이트한다: 확인도 메뉴도 없음
+        if not self.enabled:
+            return
         QTimer.singleShot(20000, updater.cleanup)
         QTimer.singleShot(15000, lambda: self.check(manual=False, first=True))
         self.timer = QTimer(self)
@@ -109,13 +113,17 @@ class UpdateController(QObject):
         self.timer.start(6 * 3600 * 1000)
         self._first = True
 
+    def timer_started(self) -> bool:
+        t = getattr(self, "timer", None)
+        return bool(t and t.isActive())
+
     # ------------------------------------------------------------ 확인
     def _daily(self):
         if time.strftime("%Y-%m-%d") != self._last_day:
             self.check(manual=False)
 
     def check(self, manual: bool, first: bool = False):
-        if self._busy:
+        if self._busy or not self.enabled:
             return
         if not manual and not self.cfg.get("update_check", True):
             return

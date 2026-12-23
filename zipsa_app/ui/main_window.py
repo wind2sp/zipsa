@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGridLayout, QHBo
                                QListWidget, QListWidgetItem, QMainWindow, QSizePolicy, QMenu, QPlainTextEdit, QSplitter, QStackedWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import __version__, engine, i18n, safety, shell
+from .. import __version__, engine, i18n, safety, shell, store
 from ..common import HOMEPAGE, REPO, human_size
 from ..i18n import tr
 from . import icons, theme
@@ -131,23 +131,25 @@ class MainWindow(QMainWindow):
             a.setChecked(self.cfg.get(key, default))
             a.triggered.connect(lambda c, k=key: self._set_cfg(k, c))
         m.addSeparator()
-        if shell.is_registered():
-            m.addAction(tr("menu.shell_off"), self._shell_off)
-        else:
-            m.addAction(tr("menu.shell_on"), self._shell_on)
+        if not store.IS_PACKAGED:                # Store판은 패키지가 탐색기 메뉴를 등록한다
+            if shell.is_registered():
+                m.addAction(tr("menu.shell_off"), self._shell_off)
+            else:
+                m.addAction(tr("menu.shell_on"), self._shell_on)
         m.addAction(tr("menu.default_apps"), shell.open_default_apps)
         m.addSeparator()
-        pend = getattr(self.app.updates, "pending", None)
-        if pend:
-            a = m.addAction(icons.icon("update", theme.ACCENT, 16), tr("upd.menu_install", new=pend["version"]))
-            a.triggered.connect(lambda: self.app.updates.ask())
-        else:
-            m.addAction(tr("menu.check_update"), lambda: self.app.updates.check(manual=True))
-        a = m.addAction(tr("menu.auto_update"))
-        a.setCheckable(True)
-        a.setChecked(self.cfg.get("update_check", True))
-        a.triggered.connect(lambda c: self._set_cfg("update_check", c))
-        m.addSeparator()
+        if getattr(self.app.updates, "enabled", True):     # Store판은 Store가 업데이트한다
+            pend = getattr(self.app.updates, "pending", None)
+            if pend:
+                a = m.addAction(icons.icon("update", theme.ACCENT, 16), tr("upd.menu_install", new=pend["version"]))
+                a.triggered.connect(lambda: self.app.updates.ask())
+            else:
+                m.addAction(tr("menu.check_update"), lambda: self.app.updates.check(manual=True))
+            a = m.addAction(tr("menu.auto_update"))
+            a.setCheckable(True)
+            a.setChecked(self.cfg.get("update_check", True))
+            a.triggered.connect(lambda c: self._set_cfg("update_check", c))
+            m.addSeparator()
         m.addAction(tr("menu.homepage"), lambda: QDesktopServices.openUrl(QUrl(HOMEPAGE)))
         m.addAction(tr("menu.github"), lambda: QDesktopServices.openUrl(QUrl(REPO)))
         m.addAction(tr("menu.about") + "\t" + __version__, self._about)

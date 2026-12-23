@@ -34,7 +34,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import __version__
+from . import __version__, store
 from .common import LOCAL_DIR
 
 VERSION_URL = "https://github.com/wind2sp/zipsa/releases/latest/download/version.json"
@@ -52,7 +52,7 @@ class UpdateError(Exception):
 
 def supported() -> bool:
     """자동 업데이트를 쓰는 실행인가: Windows zip판(배포된 exe), Store 패키지 아님."""
-    return sys.platform == "win32" and bool(getattr(sys, "frozen", False)) \
+    return sys.platform == "win32" and bool(getattr(sys, "frozen", False)) and not store.IS_PACKAGED \
         and Path(sys.executable).name.lower() == EXE_NAME.lower() and "--selftest" not in sys.argv
 
 
