@@ -1,6 +1,6 @@
 """자동 업데이트 화면 쪽: 언제 확인할지, 묻는 창, 받는 동안 진행 표시. 실제 일은 updater.py.
 
-- 켜고 15초 뒤 한 번, 그 뒤 6시간마다 날짜가 바뀌었으면 다시 확인 (설정 'update_check'로 끔).
+- 켜고 3초 뒤 한 번(압축만 풀고 금방 닫는 일이 많아 일찍 확인), 그 뒤 6시간마다 날짜가 바뀌었으면 다시 확인 (설정 'update_check'로 끔).
 - 켠 직후 찾았고 창이 보이면 바로 묻는다. 트레이에 있거나 나중에 찾았으면 알림만 띄우고 메뉴에서 설치.
 - '이 버전 건너뛰기'를 고른 버전은 자동 확인에서 다시 묻지 않는다 (메뉴의 '업데이트 확인'은 언제나 묻는다).
 """
@@ -20,7 +20,7 @@ from .widgets import ProgressDialog, _buttons, _dialog_base, _head, _indented, b
 
 
 class _Bridge(QObject):
-    checked = Signal(object, object, bool)       # info|None, error|None, manual
+    checked = Signal(object, object)             # info|None, error|None
     progress = Signal(int, int)
     stage = Signal(str)
     finished = Signal(object, object)            # (kind, path)|None, error|None
@@ -94,6 +94,9 @@ class UpdateController(QObject):
         self.cfg = win.cfg
         self.pending: dict | None = None        # 찾아 두었지만 아직 설치하지 않은 새 버전
         self._busy = False
+        self._checking = False
+        self._manual = False                    # 메뉴에서 누른 확인인가
+        self._asking = False                    # 묻는 창이 떠 있는 동안 또 묻지 않기
         self._last_day = ""
         self.b = _Bridge()
         self.b.checked.connect(self._on_checked)
@@ -106,8 +109,9 @@ class UpdateController(QObject):
         self.enabled = not store.IS_PACKAGED     # Store판은 Store가 업데이트한다: 확인도 메뉴도 없음
         if not self.enabled:
             return
-        QTimer.singleShot(20000, updater.cleanup)
-        QTimer.singleShot(15000, lambda: self.check(manual=False, first=True))
+        started = time.time()
+        QTimer.singleShot(20000, lambda: updater.cleanup(started))
+        QTimer.singleShot(3000, lambda: self.check(manual=False, first=True))
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._daily)
         self.timer.start(6 * 3600 * 1000)
@@ -123,11 +127,17 @@ class UpdateController(QObject):
             self.check(manual=False)
 
     def check(self, manual: bool, first: bool = False):
-        if self._busy or not self.enabled:
+        if manual and self._checking:           # 자동 확인이 도는 중에 눌렀으면 그 결과를 알려 준다
+            self._manual = True
+            return
+        if self._busy or self._asking or not self.enabled:
             return
         if not manual and not self.cfg.get("update_check", True):
             return
-        self._busy = True
+        if first and self.pending:              # 켜자마자 메뉴에서 이미 확인했음
+            return
+        self._busy = self._checking = True
+        self._manual = manual
         self._first = first
         self._last_day = time.strftime("%Y-%m-%d")
 
@@ -136,11 +146,12 @@ class UpdateController(QObject):
                 info, err = updater.fetch_info(), None
             except Exception as e:
                 info, err = None, e
-            self.b.checked.emit(info, err, manual)
+            self.b.checked.emit(info, err)
         threading.Thread(target=work, daemon=True).start()
 
-    def _on_checked(self, info, err, manual):
-        self._busy = False
+    def _on_checked(self, info, err):
+        self._busy = self._checking = False
+        manual = self._manual
         if err is not None or info is None:
             if manual:
                 notice(self.win.widget(), "warning", tr("upd.check_fail"))
@@ -164,9 +175,15 @@ class UpdateController(QObject):
         if info is None:
             self.check(manual=True)
             return
+        if self._asking or self._busy:
+            return
         self.win.bring_to_front()
         d = UpdateDialog(self.win.widget(), info)
-        d.exec()
+        self._asking = True
+        try:
+            d.exec()
+        finally:
+            self._asking = False
         if d.choice == UpdateDialog.SKIP:
             self.cfg["skip_version"] = info["version"]
             self.cfg.save()
@@ -218,13 +235,13 @@ class UpdateController(QObject):
             self._prog.on_cancel = None             # 확인 단계는 멈출 수 없음
             self._prog.set_stage(tr("upd.verifying"), cancellable=False)
 
-    def _on_finished(self, result, err):
-        self._busy = False
+    def _on_finished(self, result, err):        # 안내를 띄우고 끝낼 때까지 _busy를 유지해 또 묻지 않는다
         if self._prog:
             self._prog.on_cancel = None
             self._prog.close()
             self._prog = None
         if err is not None:
+            self._busy = False
             if str(err) == "cancelled":
                 return
             self._fail(tr("upd.fail", err=str(err)))
@@ -239,6 +256,7 @@ class UpdateController(QObject):
             else:
                 updater.launch_finish(path, updater.app_dir())
         except Exception as e:
+            self._busy = False
             self._fail(tr("upd.fail", err=str(e)))
             return
         self.win.quit_app()

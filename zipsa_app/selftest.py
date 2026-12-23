@@ -112,6 +112,26 @@ def run() -> int:
             if getattr(sys, "frozen", False):        # Windows 11 오른쪽 클릭 메뉴 DLL이 패키지에 들어 있는지
                 assert (exe.parent / "ZipsaShell.dll").is_file(), "ZipsaShell.dll missing from package"
 
+    def update_cleanup():
+        """업데이트 청소: 지난번에 남은 파일은 지우고, 이번에 켠 뒤 받은 설치 파일은 남긴다."""
+        import tempfile
+        import time
+        from . import updater
+        saved = updater.UPDATE_DIR
+        with tempfile.TemporaryDirectory() as td:
+            updater.UPDATE_DIR = Path(td)
+            try:
+                old, new = Path(td) / "Zipsa-old-setup.exe", Path(td) / "Zipsa-new-setup.exe"
+                started = time.time()
+                for p, t in ((old, started - 60), (new, started + 5)):
+                    p.write_bytes(b"x")
+                    os.utime(p, (t, t))
+                updater.cleanup(started)
+                assert not old.exists(), "leftover update file kept"
+                assert new.exists(), "freshly downloaded update file deleted"
+            finally:
+                updater.UPDATE_DIR = saved
+
     def store_mode():
         """Store판: GitHub 자동 업데이트를 끄고, HKCU 탐색기 메뉴·연결 프로그램 등록을 하지 않는다."""
         from . import shell, store, updater
@@ -153,6 +173,7 @@ def run() -> int:
     step("safety", safety_check)
     step("rar", rar)
     step("store detection", store_detection)
+    step("update cleanup", update_cleanup)
     step("store mode", store_mode)
     if "--no-gui" not in sys.argv:
         step("gui", gui)

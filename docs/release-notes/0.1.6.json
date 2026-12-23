@@ -1,0 +1,4 @@
+{"ko": ["앱을 켜고 20초가 되기 전에 업데이트 다운로드가 끝나면, 받은 파일이 지워져 설치에 실패할 수 있던 문제를 고쳤어요.", "업데이트 자동 확인을 앱을 켜고 3초 뒤에 해요. 전에는 15초 뒤였어요."],
+ "en": ["Fixed an issue where an update could fail if its download finished within 20 seconds of opening the app: the downloaded file could be deleted before it was installed.", "The automatic update check now runs 3 seconds after Zipsa opens instead of 15."],
+ "ja": ["アプリを開いてから20秒以内に更新のダウンロードが終わると、そのファイルが削除されて更新に失敗することがある問題を修正しました。", "更新の自動確認を、起動の15秒後から3秒後に早めました。"],
+ "zh": ["修复了打开应用后20秒内下载完更新时，安装文件可能被删除，导致更新失败的问题。", "自动检查更新的时间从启动后15秒提前到3秒。"]}

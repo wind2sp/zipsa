@@ -302,8 +302,10 @@ def finish_update(target: str, pid: str) -> int:
     return 0
 
 
-def cleanup() -> None:
-    """지난 업데이트가 남긴 것(예전 앱 폴더, 받은 zip·푼 폴더)을 지운다. 앱이 켜진 뒤 조용히."""
+def cleanup(before: float) -> None:
+    """지난 업데이트가 남긴 것(예전 앱 폴더, 받은 zip·푼 폴더)을 지운다. 앱이 켜진 뒤 조용히.
+
+    before(이번에 앱을 켠 시각)보다 나중에 생긴 것은 지금 받고 있거나 곧 실행할 파일이므로 남긴다."""
     try:
         marker = UPDATE_DIR / "cleanup.json"
         if marker.is_file():
@@ -314,7 +316,7 @@ def cleanup() -> None:
                 marker.unlink(missing_ok=True)
         if UPDATE_DIR.is_dir():
             for p in UPDATE_DIR.iterdir():
-                if p.name in ("cleanup.json", "update.log"):
+                if p.name in ("cleanup.json", "update.log") or p.stat().st_mtime >= before:
                     continue
                 if p.is_dir():
                     shutil.rmtree(p, ignore_errors=True)
